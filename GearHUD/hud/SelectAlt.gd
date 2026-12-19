@@ -132,21 +132,21 @@ func _build_xrd() -> void:
 	var hr = 20.0
 	# Hide main menu's stray blue ring behind the upper honeycomb
 	_bg_polys.append([PoolVector2Array([Vector2(244, 21), Vector2(396, 21), Vector2(396, 170), Vector2(244, 170)]), INK])
-	# 7-row honeycomb: 3 + 5 + 6 + 4 (+ center RANDOM) + 6 + 5 + 3 = 32 character hexes
+	# True interlocking 7-row staggered honeycomb: 4 + 5 + 6 + 4 (+ center RND) + 6 + 5 + 4 = 34 hexes
 	var rows = [
-		[-1.0, 0.0, 1.0],
+		[-1.5, -0.5, 0.5, 1.5],
 		[-2.0, -1.0, 0.0, 1.0, 2.0],
 		[-2.5, -1.5, -0.5, 0.5, 1.5, 2.5],
 		[-2.0, -1.0, 1.0, 2.0],
 		[-2.5, -1.5, -0.5, 0.5, 1.5, 2.5],
 		[-2.0, -1.0, 0.0, 1.0, 2.0],
-		[-1.0, 0.0, 1.0],
+		[-1.5, -0.5, 0.5, 1.5],
 	]
 	for r_idx in range(rows.size()):
-		var y = cy + (r_idx - 3) * 31.0
+		var y = cy + (r_idx - 3) * 30.5
 		for col in rows[r_idx]:
-			var x = cx + col * 37.0
-			_bg_polys.append([_hex(x, y, hr + 3.0), Color("161216")])
+			var x = cx + col * 35.5
+			_bg_polys.append([_hex(x, y, hr + 2.5), Color("161216")])
 			slots.append({
 				"pos": Vector2(x, y),
 				"outer": _hex(x, y, hr),
@@ -191,15 +191,16 @@ func _draw_xl(skin, text: String, cx: float, cy: float, shadow: Color, max_w: fl
 
 
 func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
-	# Top header bar (center hosts the MATCH RULES drawer button)
+	# Top header bar (center hosts the MATCH RULES drawer button; extends full width on ultrawide)
+	var pad = max(0.0, skin.position.x)
 	if style == 1:
-		skin._bar(0, 0, 640, 22, 0, Color("141010"))
-		skin._bar(0, 21, 640, 2, 0, BRONZE)
+		skin._bar(-pad, 0, 640 + pad * 2, 22, 0, Color("141010"))
+		skin._bar(-pad, 21, 640 + pad * 2, 2, 0, BRONZE)
 		skin._text("CHALLENGER", 104, 11, 140, Color("ff7a38"))
 		skin._text("VERSUS MODE", 536, 11, 140, Color("ff7a38"))
 	else:
-		skin._bar(0, 0, 640, 21, 0, Color("160e10"))
-		skin._bar(0, 20, 640, 2, 0, AMBER)
+		skin._bar(-pad, 0, 640 + pad * 2, 21, 0, Color("160e10"))
+		skin._bar(-pad, 20, 640 + pad * 2, 2, 0, AMBER)
 		skin._text("VERSUS MODE", 96, 10, 140, AMBER)
 		skin._text("SELECT YOUR FIGHTER", 540, 10, 150, AMBER)
 
@@ -324,5 +325,5 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 			skin._text(labels[j], tx + w * 0.5 + 2, 32)
 			tx += w + 4
 
-	# Subtle bottom strip backdrop
-	skin._bar(0, 336, 640, 24, 0, Color(0.04, 0.04, 0.06, 0.90))
+	# Subtle bottom strip backdrop (extends full width on ultrawide)
+	skin._bar(-pad, 336, 640 + pad * 2, 24, 0, Color(0.04, 0.04, 0.06, 0.90))

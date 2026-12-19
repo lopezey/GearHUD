@@ -342,7 +342,8 @@ func _side(i):
 			_apply_value(menu, "theme", _popup_themes[i])
 			var mgp = menu.rect_global_position
 			var ms = menu.rect_size
-			var max_x = max(4.0, 636.0 - ms.x)
+			var vw = get_viewport_rect().size.x
+			var max_x = max(4.0, vw - 4.0 - ms.x)
 			var nx = clamp(mgp.x, 4.0, max_x)
 			var ny = min(mgp.y, 310.0 - ms.y) if style > 0 else mgp.y
 			ny = clamp(ny, 24.0, max(24.0, 334.0 - ms.y))
@@ -358,6 +359,8 @@ func _side(i):
 						btn.add_stylebox_override("normal", _box(wing, accent, 1, 3, 1, 1, 6, 1))
 
 func refresh():
+	position.x = round(max(0.0, (css.rect_size.x - 640.0) * 0.5))
+	_rules.position.x = position.x
 	_rules.refresh(self)
 	for i in [0,1]:
 		_side(i)

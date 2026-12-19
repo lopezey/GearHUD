@@ -186,6 +186,13 @@ func apply(main, font) -> void:
 		if send != null:
 			_save_and_set(send, "theme", primary_t)
 
+	# 6. Prediction / Nudge floating windows & online Undo request dialog
+	_style_window(main.get_node_or_null("UILayer/GameUI/MobilePredictionPanel"), menu_t, 4, 3)
+	_style_window(main.get_node_or_null("UILayer/GameUI/MobileNudgeWindow"), menu_t, 4, 3)
+	var undo_req = main.get_node_or_null("UILayer/ResimRequestScreen/RequestUndoPanel")
+	if undo_req != null:
+		_save_and_set(undo_req, "theme", menu_t)
+
 
 func clear() -> void:
 	if not _applied:

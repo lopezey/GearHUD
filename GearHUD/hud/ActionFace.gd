@@ -24,6 +24,12 @@ func setup(original, kind, font, plain) -> void:
 	_font = font
 	_plain = plain
 	_original = original
+	if kind == DIAL:
+		modulate.a = 0.72
+	elif kind == PAD:
+		modulate.a = 0.75
+	elif kind == HEADER or kind == TURN:
+		modulate.a = 0.80
 	if original != null:
 		# Preserve inherited modulation, including last-move indicators and Hold.
 		_alpha = original.self_modulate.a
@@ -80,10 +86,18 @@ func _gem(x, y, r, color) -> void:
 		Vector2(x+r,y), Vector2(x,y+r)]), color)
 
 
-func _text(value, center, h, tone) -> void:
+func _text(value, center, h, tone, limit = 0.0) -> void:
 	var font = _plain if tone == INK else _font
-	var x = center - floor(font.get_string_size(value).x / 2)
-	draw_string(font, Vector2(x, floor((h-font.get_height())/2)+font.get_ascent()), value, tone)
+	var w = font.get_string_size(value).x
+	var scale_x = min(1.0, limit / max(1.0, w)) if limit > 0.0 else 1.0
+	var x = round(center - w * scale_x * 0.5)
+	var y = floor((h - font.get_height()) / 2) + font.get_ascent()
+	if scale_x < 1.0:
+		draw_set_transform(Vector2(x, y), 0, Vector2(scale_x, 1.0))
+		draw_string(font, Vector2.ZERO, value, tone)
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	else:
+		draw_string(font, Vector2(x, y), value, tone)
 
 
 func _metal(w, h, active) -> void:
@@ -112,9 +126,10 @@ func _header(w, h) -> void:
 		_bar((w-length)/2,10,length,2,CYAN if active else COLORS.get(_state[2], GOLD),2)
 		tone = CYAN if active else Color("969da4")
 	else:
-		_metal(w,12,active)
-		_gem(w/2,12,3,GOLD if active else STEEL)
-		_gem(w/2,12,1,INK)
+		var mh = max(12.0, h)
+		_metal(w,mh,active)
+		_gem(w/2,mh,3,GOLD if active else STEEL)
+		_gem(w/2,mh,1,INK)
 		if active:
 			tone = GOLD
 	# Retain the game's hover, prediction and move-name feedback.
@@ -122,7 +137,7 @@ func _header(w, h) -> void:
 		tone = Color("60e69b")
 	elif original == Color.white and not active:
 		tone = WHITE
-	_text(_state[4], w/2, h, tone)
+	_text(_state[4], w/2, max(12.0, h), tone, max(12.0, w - 8.0))
 
 
 func _turn(w, h) -> void:
@@ -198,19 +213,23 @@ func _pad(w,h) -> void:
 
 # Draw beneath the native nub. The game still draws the current direction,
 # last DI, and both numeric readouts, and handles all pointer input.
-func show_dial(di) -> void:
+func show_dial(di, keep_panel = false) -> void:
 	if _dial_label == null:
 		_dial_label = di.get_node("Label")
 		_dial_alpha = _dial_label.self_modulate.a
 		_dial_label.self_modulate.a = 0.0
-	var center = di.rect_position + di.panel.rect_position + di.midpoint()
+	var panel = di.get_node_or_null("PlotPanel")
+	var mid = di.midpoint() if di.has_method("midpoint") else (panel.rect_size * 0.5 if panel != null else Vector2(25, 25))
+	var center = di.rect_position + (panel.rect_position if panel != null else Vector2.ZERO) + mid
 	if position != center:
 		position = center
-	_change([0,di.panel.rect_size,_dial_label.text,di.panel.flash])
+	var fl = panel.get("flash") if panel != null else false
+	_change([0, panel.rect_size if panel != null else Vector2(50, 50), _dial_label.text, bool(fl), keep_panel])
 
 
 func _dial() -> void:
 	var steel = Color("39434d")
+	var keep_panel = _state.size() > 4 and _state[4]
 	for d in [-1,1]:
 		draw_set_transform(Vector2.ZERO,0,Vector2(d,1))
 		draw_colored_polygon(PoolVector2Array([Vector2(14,-20),Vector2(33,-25),Vector2(26,-17),
@@ -221,16 +240,17 @@ func _dial() -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	draw_circle(Vector2.ZERO,26,steel)
 	draw_circle(Vector2.ZERO,24,INK)
-	draw_circle(Vector2.ZERO,23,Color("266782"))
+	draw_circle(Vector2.ZERO,23,Color("c4182a") if keep_panel else Color("266782"))
 	draw_circle(Vector2.ZERO,22,Color("233441") if _state[3] else Color("10161d"))
-	for i in range(8):
-		draw_set_transform(Vector2.ZERO,TAU*i/8,Vector2.ONE)
-		draw_line(Vector2(4,0),Vector2(19,0),Color("314351"))
-		draw_colored_polygon(PoolVector2Array([Vector2(22,-2),Vector2(22,2),Vector2(18,0)]),CYAN if i%2==0 else Color("8197a5"))
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	draw_circle(Vector2.ZERO,5,INK)
-	draw_circle(Vector2.ZERO,3,CYAN)
-	draw_circle(Vector2.ZERO,2,INK)
+	if not keep_panel:
+		for i in range(8):
+			draw_set_transform(Vector2.ZERO,TAU*i/8,Vector2.ONE)
+			draw_line(Vector2(4,0),Vector2(19,0),Color("314351"))
+			draw_colored_polygon(PoolVector2Array([Vector2(22,-2),Vector2(22,2),Vector2(18,0)]),CYAN if i%2==0 else Color("8197a5"))
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+		draw_circle(Vector2.ZERO,5,INK)
+		draw_circle(Vector2.ZERO,3,CYAN)
+		draw_circle(Vector2.ZERO,2,INK)
 	var w = floor(_font.get_string_size(_state[2]).x/2)+6
 	_bar(-w-2,-33,2*w+5,11,steel,5)
 	_bar(-w,-32,2*w+1,10,INK,4)

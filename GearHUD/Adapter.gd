@@ -279,7 +279,8 @@ func _process(delta: float) -> void:
 			_restore_portrait_mode(side)
 	# Some fighters slide the vanilla bars off the top for cutscenes. Go with them.
 	var away = clamp(_nodes["hp1"].rect_position.y, -100, 0)
-	_hud.rect_position.y = round(away)
+	var vw = _hud.get_viewport_rect().size.x
+	_hud.rect_position = Vector2(round(max(0.0, (vw - 640.0) * 0.5)), round(away))
 	_hud.modulate.a = clamp(1.0 + away / 80.0, 0.0, 1.0)
 	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), 1: _read(game, 1), 2: _read(game, 2)}
 	# Watching a replay, or the match is over: no action buttons to sit on.

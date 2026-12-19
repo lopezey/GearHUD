@@ -2,6 +2,8 @@ extends Reference
 # Only paint the existing controls. They retain input, focus, tooltips and layout.
 const Face = preload("res://GearHUD/hud/ActionFace.gd")
 var _faces = {}
+var _slider_themes = {}
+var _slider_theme = null
 var _generation = 0
 var _plain_font
 
@@ -91,6 +93,54 @@ func _release(id) -> void:
 func clear() -> void:
 	for id in _faces.keys():
 		_release(id)
+	for sl in _slider_themes:
+		if is_instance_valid(sl):
+			sl.theme = _slider_themes[sl]
+	_slider_themes.clear()
+
+
+func _get_slider_theme() -> Theme:
+	if _slider_theme == null:
+		_slider_theme = Theme.new()
+		var bg = StyleBoxFlat.new()
+		bg.bg_color = Color(0.086, 0.098, 0.141, 0.75)
+		bg.border_color = Color(0.255, 0.306, 0.353, 0.80)
+		bg.border_width_top = 1
+		bg.border_width_bottom = 1
+		bg.border_width_left = 1
+		bg.border_width_right = 1
+		bg.content_margin_top = 3
+		bg.content_margin_bottom = 3
+		var fill = StyleBoxFlat.new()
+		fill.bg_color = Color("c4182a")
+		fill.content_margin_top = 3
+		fill.content_margin_bottom = 3
+		var hi = StyleBoxFlat.new()
+		hi.bg_color = Color("ffd415")
+		hi.content_margin_top = 3
+		hi.content_margin_bottom = 3
+		_slider_theme.set_stylebox("slider", "HSlider", bg)
+		_slider_theme.set_stylebox("grabber_area", "HSlider", fill)
+		_slider_theme.set_stylebox("grabber_area_highlight", "HSlider", hi)
+		var ob_n = StyleBoxFlat.new()
+		ob_n.bg_color = Color(0.08, 0.09, 0.12, 0.80)
+		ob_n.border_color = Color("414e5a")
+		ob_n.border_width_top = 1
+		ob_n.border_width_bottom = 1
+		ob_n.border_width_left = 2
+		ob_n.border_width_right = 1
+		ob_n.content_margin_left = 4
+		ob_n.content_margin_right = 4
+		var ob_h = ob_n.duplicate()
+		ob_h.bg_color = Color(0.22, 0.06, 0.09, 0.88)
+		ob_h.border_color = Color("c4182a")
+		_slider_theme.set_stylebox("normal", "OptionButton", ob_n)
+		_slider_theme.set_stylebox("hover", "OptionButton", ob_h)
+		_slider_theme.set_stylebox("focus", "OptionButton", ob_h)
+		_slider_theme.set_stylebox("pressed", "OptionButton", ob_h)
+		_slider_theme.set_stylebox("panel", "PopupMenu", ob_n)
+		_slider_theme.set_stylebox("hover", "PopupMenu", ob_h)
+	return _slider_theme
 
 
 # Only decorate standard fighter controls. Never replace a mod's custom script
@@ -104,11 +154,34 @@ func _extra(node, style, font) -> void:
 		if width > 0 and width <= room and node.rect_size.y >= 11:
 			_face(node,node,Face.TURN,font).show_turn(style,node,false,false)
 		return
+	if node is Button and node.toggle_mode and node.rect_size.y >= 11:
+		var width = font.get_string_size(node.text.strip_edges()).x
+		var room = node.rect_size.x - (20 if node.icon != null else 8)
+		if width > 0 and width <= room:
+			_face(node,node,Face.TURN,font).show_turn(style,node,false,false)
+		return
+	if node is OptionButton:
+		if not _slider_themes.has(node):
+			_slider_themes[node] = node.theme
+		var st = _get_slider_theme()
+		if node.theme != st:
+			node.theme = st
+		return
+	if node is HSlider:
+		if not _slider_themes.has(node):
+			_slider_themes[node] = node.theme
+		var st = _get_slider_theme()
+		if node.theme != st:
+			node.theme = st
+		return
+	if node.has_node("PlotPanel") and node.has_node("PlotPanelNub") and node.has_node("Label"):
+		_face(node, null, Face.DIAL, font, true).show_dial(node, true)
+		return
 	if node.has_method("try_hide_sections") and node.has_node("PanelContainer/Buttons") and node.has_node("Label"):
 		var panel = node.get_node("PanelContainer")
 		var label = node.get_node("Label")
 		if label is Label and panel.rect_size.y >= 12:
-			_face(label,label,Face.HEADER,font).show_header(style,node.name,false,label)
+			_face(label,label,Face.HEADER,font).show_header(style,label.text,false,label)
 			_face(panel,panel,Face.PAD,font).show_pad(style,panel)
 		return
 	for child in node.get_children():
