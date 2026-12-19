@@ -366,6 +366,13 @@ func side_tint(i):
 func _side_edge(i):
 	return RED if int(clamp(i,0,1)) == 0 else BLUE
 
+func _hint_tab(left,col):
+	var d = 1 if left else -1
+	var hx = 18 if left else 510
+	_bar(hx,156,112,16,6*d,col)
+	_bar(hx+2,158,108,14,5*d,INK)
+	_text("CLICK TO CHANGE",hx+56+3*d,165,104,Color.white,false,true)
+
 func _edge_label(t,x,y,rot,color):
 	_text_at(t,Vector2(x,y),rot,0,0,0,color,false)
 
@@ -476,9 +483,7 @@ func _draw():
 		_text("P"+str(i+1),16 if left else 624,184,0,Color.white,false,true)
 		_text(shown.to_upper(),96 if left else 544,184,128,Color.white,true,true)
 		if _other and css._hints[i+1].visible:
-			_bar(5 if left else 551,149,84,17,5,INK)
-			_bar(4 if left else 550,165,84,2,5,col)
-			_text("CLICK TO CHANGE",49 if left else 594,157,80,col)
+			_hint_tab(left,col)
 		var x = 19 if left else (531 if _other else 485)
 		_button(display.style_menu_button,x,199,65,"STYLES")
 		_button(display.random_menu_button,x+71,199,18,"?")
