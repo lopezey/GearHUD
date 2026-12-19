@@ -25,11 +25,11 @@ func setup(original, kind, font, plain) -> void:
 	_plain = plain
 	_original = original
 	if kind == DIAL:
-		modulate.a = 0.72
+		modulate.a = 0.85
 	elif kind == PAD:
-		modulate.a = 0.75
+		modulate.a = 0.85
 	elif kind == HEADER or kind == TURN:
-		modulate.a = 0.80
+		modulate.a = 0.88
 	if original != null:
 		# Preserve inherited modulation, including last-move indicators and Hold.
 		_alpha = original.self_modulate.a
@@ -118,7 +118,7 @@ func _metal(w, h, active) -> void:
 	draw_colored_polygon(PoolVector2Array([Vector2(0,0), Vector2(w,0), Vector2(w-3,4),
 		Vector2(w,h), Vector2(0,h), Vector2(3,4)]), edge)
 	draw_colored_polygon(PoolVector2Array([Vector2(3,1), Vector2(w-3,1), Vector2(w-5,5),
-		Vector2(w-2,h-1), Vector2(2,h-1), Vector2(5,5)]), Color("49271b") if active else Color("121922"))
+		Vector2(w-2,h-1), Vector2(2,h-1), Vector2(5,5)]), Color(0.286, 0.153, 0.106, 0.72) if active else Color(0.071, 0.098, 0.133, 0.58))
 	for sign_ in [1,-1]:
 		draw_set_transform(Vector2(0 if sign_ == 1 else w, 0), 0, Vector2(sign_,1))
 		draw_colored_polygon(PoolVector2Array([Vector2(0,-2),Vector2(9,1),Vector2(4,2),Vector2(6,6)]),edge)
@@ -221,7 +221,7 @@ func _pad(w,h) -> void:
 	draw_colored_polygon(PoolVector2Array([Vector2(0,0),Vector2(w,0),Vector2(w,h-5),
 		Vector2(w-5,h),Vector2(5,h),Vector2(0,h-5)]),edge)
 	draw_colored_polygon(PoolVector2Array([Vector2(1,1),Vector2(w-1,1),Vector2(w-1,h-6),
-		Vector2(w-6,h-1),Vector2(6,h-1),Vector2(1,h-6)]),Color("10161d"))
+		Vector2(w-6,h-1),Vector2(6,h-1),Vector2(1,h-6)]),Color(0.063, 0.086, 0.114, 0.48))
 	for d in [-1,1]:
 		draw_set_transform(Vector2(w if d < 0 else 0,0),0,Vector2(d,1))
 		draw_colored_polygon(PoolVector2Array([Vector2(0,0),Vector2(13,0),Vector2(5,4),
@@ -242,13 +242,14 @@ func show_dial(di, keep_panel = false, style = 0) -> void:
 	var panel = di.get_node_or_null("PlotPanel")
 	var mid = di.midpoint() if di.has_method("midpoint") else (panel.rect_size * 0.5 if panel != null else Vector2(25, 25))
 	var base = Vector2.ZERO if get_parent() == di else di.rect_position
-	var center = base + (panel.rect_position if panel != null else Vector2.ZERO) + mid
+	var ppos = panel.rect_position if panel != null else Vector2.ZERO
+	var psz = panel.rect_size if panel != null else Vector2(50, 50)
+	var full_circle = not keep_panel or (panel != null and abs(psz.x - psz.y) < 4.0 and abs(mid.x - psz.x * 0.5) < 4.0 and abs(mid.y - psz.y * 0.5) < 4.0)
+	var center = base + ppos + (mid if full_circle else Vector2(psz.x * 0.5, psz.y * 0.5))
 	if position != center:
 		position = center
 	var fl = panel.get("flash") if panel != null else false
-	var psz = panel.rect_size if panel != null else Vector2(50, 50)
-	var semi = keep_panel and panel != null and (psz.x > psz.y * 1.35 or mid.y > psz.y * 0.75)
-	_change([style, psz, _dial_label.text, bool(fl), keep_panel, semi])
+	_change([style, psz, _dial_label.text, bool(fl), keep_panel, full_circle])
 
 
 func _arc_seg(r0: float, r1: float, a0: float, a1: float, steps: int = 5) -> PoolVector2Array:
@@ -266,32 +267,9 @@ func _dial() -> void:
 	var roman = _state[0] == ROMAN
 	var steel = Color("226078") if roman else Color("39434d")
 	var keep_panel = _state.size() > 4 and _state[4]
-	var semi = _state.size() > 5 and _state[5]
-	var r = (_state[1].x * 0.5) if semi else (max(23.0, min(_state[1].x, _state[1].y) * 0.5) if keep_panel else 23.0)
-	if semi:
-		# Upper semicircle frame (e.g. JumpArc) — never protrudes below the flat base
-		if roman:
-			for i in range(4):
-				var a0 = -PI + PI * float(i) / 4.0 + 0.08
-				var a1 = -PI + PI * float(i + 1) / 4.0 - 0.08
-				draw_colored_polygon(_arc_seg(r + 2.5, r + 4.5, a0, a1, 5), CYAN if i % 2 == 0 else steel)
-			for i in [0, 1, 2]:
-				var a = -PI * 0.75 + PI * 0.25 * float(i)
-				draw_line(Vector2(cos(a) * (r + 1.0), sin(a) * (r + 1.0)), Vector2(cos(a) * (r + 6.5), sin(a) * (r + 6.5)), CYAN, 1.0)
-		else:
-			var sc = r / 23.0
-			for d in [-1, 1]:
-				draw_set_transform(Vector2.ZERO, 0, Vector2(d * 0.82 * sc, sc))
-				draw_colored_polygon(PoolVector2Array([Vector2(14,-20),Vector2(31,-24),Vector2(25,-16),
-					Vector2(30,-17),Vector2(22,-7)]), steel)
-				draw_colored_polygon(PoolVector2Array([Vector2(22,-16),Vector2(28,-20),Vector2(22,-12)]), Color("73818a"))
-			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-		draw_colored_polygon(_arc_seg(0.0, r + 3.0, -PI, 0.0, 24), steel)
-		draw_colored_polygon(_arc_seg(0.0, r + 1.0, -PI, 0.0, 24), INK)
-		draw_colored_polygon(_arc_seg(0.0, r, -PI, 0.0, 24), CYAN if roman else Color("c4182a"))
-		draw_colored_polygon(_arc_seg(0.0, r - 1.0, -PI, 0.0, 24), Color("0d1b22") if roman else Color("10161d"))
-		draw_rect(Rect2(-r - 3.0, -1.0, (r + 3.0) * 2.0, 3.0), steel)
-	else:
+	var full_circle = _state.size() <= 5 or _state[5]
+	var r = max(23.0, min(_state[1].x, _state[1].y) * 0.5) if keep_panel else 23.0
+	if full_circle:
 		if roman:
 			# Roman Cancel magic halo: segmented concentric cyan ring + diagonal ticks
 			var outer_r0 = r + (3.2 if keep_panel else 4.2)
@@ -314,23 +292,25 @@ func _dial() -> void:
 					Vector2(30,24),Vector2(12,20)]),steel)
 				draw_colored_polygon(PoolVector2Array([Vector2(23,-17),Vector2(29,-21),Vector2(23,-13)]),Color("73818a"))
 			draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-		draw_circle(Vector2.ZERO,r+3,steel)
-		draw_circle(Vector2.ZERO,r+1,INK)
-		draw_circle(Vector2.ZERO,r,CYAN if roman else (Color("c4182a") if keep_panel else Color("266782")))
-		draw_circle(Vector2.ZERO,r-1,Color("1a434f") if (roman and _state[3]) else (Color("0d1b22") if roman else (Color("233441") if _state[3] else Color("10161d"))))
+		# Translucent interior matching vanilla DI/Aim opacity, with crisp outer Gear/Roman ring
+		draw_colored_polygon(_arc_seg(r - 1.0, r + 3.0, 0.0, TAU, 36), steel)
+		draw_colored_polygon(_arc_seg(r - 1.0, r + 1.0, 0.0, TAU, 36), INK)
+		draw_colored_polygon(_arc_seg(r - 1.0, r, 0.0, TAU, 36), CYAN if roman else (Color("c4182a") if keep_panel else Color("266782")))
 		if not keep_panel:
+			var bg_c = Color(0.10, 0.26, 0.31, 0.52) if (roman and _state[3]) else (Color(0.05, 0.11, 0.13, 0.45) if roman else (Color(0.14, 0.20, 0.25, 0.52) if _state[3] else Color(0.06, 0.09, 0.11, 0.45)))
+			draw_circle(Vector2.ZERO, r - 1.0, bg_c)
 			for i in range(8):
 				draw_set_transform(Vector2.ZERO,TAU*i/8,Vector2.ONE)
-				draw_line(Vector2(4,0),Vector2(19,0),Color("1f5466") if roman else Color("314351"))
+				draw_line(Vector2(4,0),Vector2(19,0),Color(0.12, 0.33, 0.40, 0.70) if roman else Color(0.19, 0.26, 0.32, 0.70))
 				draw_colored_polygon(PoolVector2Array([Vector2(22,-2),Vector2(22,2),Vector2(18,0)]),CYAN if (roman or i%2==0) else Color("8197a5"))
 			draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 			draw_circle(Vector2.ZERO,5,INK)
 			draw_circle(Vector2.ZERO,3,CYAN)
 			draw_circle(Vector2.ZERO,2,INK)
-	var ny = round(-r - 13.0) if (keep_panel or semi) else -33
+	var ny = round(-_state[1].y * 0.5 - 13.0) if not full_circle else (round(-r - 13.0) if keep_panel else -33)
 	var w = floor(_font.get_string_size(_state[2]).x/2)+6
 	_bar(-w-2,ny,2*w+5,11,steel,5)
-	_bar(-w,ny+1,2*w+1,10,Color("13343d") if roman else INK,4)
+	_bar(-w,ny+1,2*w+1,10,Color(0.075, 0.204, 0.239, 0.80) if roman else Color(0.035, 0.043, 0.055, 0.80),4)
 	_bar(-w-1,ny+10,2*w-2,2,CYAN if roman else Color("ffd415"),2)
 	draw_set_transform(Vector2(0,ny),0,Vector2.ONE)
 	_text(_state[2],0,11,CYAN if roman else WHITE)

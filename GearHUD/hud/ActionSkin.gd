@@ -25,7 +25,7 @@ func refresh(main, style: int, font: Font, di_on: bool, extras: bool) -> void:
 		if di_on:
 			var di = row.get_node_or_null("%DI")
 			if di != null and di.is_visible_in_tree() and di.has_node("PlotPanelNub"):
-				var dial = _face(di, di.panel, Face.DIAL, font, true)
+				var dial = _face(di, di.panel, Face.DIAL, font, false)
 				dial.show_dial(di, false, style)
 		if extras:
 			var rid = row.get_instance_id()
