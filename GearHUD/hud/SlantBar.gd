@@ -11,6 +11,7 @@ export var lean = 3.0
 export var color = Color.yellow
 export var highlight = Color.white
 export var notch = -1.0
+export var from_left = false
 
 var _value = 1.0
 var _lost = 0.0
@@ -48,6 +49,19 @@ func _draw() -> void:
 	var h = size.y
 	_slab(-2, w + 2, -2, h + 2, FRAME)
 	_slab(-1, w + 1, -1, h + 1, EMPTY)
+	if from_left:
+		var x = round(w * _value)
+		if _lost > _value:
+			_slab(x, round(w * _lost), 0, h, LOST)
+		_slab(0, x, 0, h, color)
+		_slab(0, x, 1, 3, highlight)
+		if _predicted >= 0.0 and _predicted < _value:
+			_slab(round(w * _predicted), x, 0, h, Color(0.77, 0.09, 0.16, 0.6))
+		if notch > 0.0 and notch < 1.0:
+			var nx = round(w * notch)
+			_slab(nx - 1, nx + 2, -1, h + 1, EMPTY)
+			_slab(nx, nx + 1, -2, h + 2, FRAME)
+		return
 	var x = round(w * (1.0 - _value))
 	if _lost > _value:
 		_slab(round(w * (1.0 - _lost)), x, 0, h, LOST)
@@ -57,5 +71,5 @@ func _draw() -> void:
 		_slab(x, round(w * (1.0 - _predicted)), 0, h, Color(0.77, 0.09, 0.16, 0.6))
 	if notch > 0.0 and notch < 1.0:
 		var nx = round(w * (1.0 - notch))
-		_slab(nx - 1, nx + 1, -3, h + 3, EMPTY)
+		_slab(nx - 1, nx + 2, -1, h + 1, EMPTY)
 		_slab(nx, nx + 1, -2, h + 2, FRAME)
