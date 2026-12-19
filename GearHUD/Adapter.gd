@@ -37,6 +37,7 @@ var enabled = true setget set_enabled
 var main = null
 
 var _hud = null
+var _hud_font = null
 var _hud_layer = null
 var _fades = {}
 var _applied = false
@@ -97,7 +98,8 @@ func start(new_main) -> void:
 	_hud.visible = false
 	_info.name = "GearTurnInfo"
 	_hud.add_child(_info)
-	_info.setup(_hud.get_node("Ticks").get_font("font"))
+	_hud_font = _hud.get_node("Ticks").get_font("font")
+	_info.setup(_hud_font)
 	main.connect("game_started", self, "_request_start")
 	process_priority = 100
 	set_enabled(enabled)
@@ -116,7 +118,7 @@ func set_enabled(on: bool) -> void:
 		_menus.clear()
 		_reset_turn_ui()
 	else:
-		_menus.apply(main, _hud.get_node("Ticks").get_font("font"))
+		_menus.apply(main, _hud_font)
 	_fade("%Timer", "modulate", on)
 	_fade("%WinLabel", "modulate", on and _ko_enabled())
 	for side in [1, 2]:
@@ -261,9 +263,11 @@ func _process(delta: float) -> void:
 	if astyle == 2:
 		_set_lift(false)
 		_actions.clear()
+		_menus.set_strip(main, false)
 	else:
 		_set_lift(extras)
-		_actions.refresh(main, astyle, _hud.get_node("Ticks").get_font("font"),
+		_menus.set_strip(main, true)
+		_actions.refresh(main, astyle, _hud_font,
 			bool(_option("di_wheel", true)), extras)
 	var restore = bool(_option("restore_fighter_hud", false))
 	if restore != _restore_fighter_hud or _hud_check <= 0:

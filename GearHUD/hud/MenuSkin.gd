@@ -10,6 +10,9 @@ const WING = Color("380f18")
 
 var _saved = {}
 var _saved_sb = []
+var _strip_saved = {}
+var _strip_on = false
+var _strip_t = null
 var _applied = false
 var _font = null
 
@@ -164,13 +167,8 @@ func apply(main, font) -> void:
 		if rematch != null:
 			_save_and_set(rematch, "theme", primary_t)
 
-	# 3. Bottom Utility Strip
-	var strip = main.get_node_or_null("UILayer/GameUI/BottomBar/OptionsBarContainer/OptionsBar")
-	if strip != null:
-		_save_and_set(strip, "theme", _strip_theme())
-		for child in strip.get_children():
-			if child is Button and not (child is CheckButton):
-				_save_and_set(child, "flat", false)
+	# 3. Bottom Utility Strip (toggled separately so Vanilla action bar restores it too)
+	set_strip(main, true)
 
 	# 4. Replay Controls window
 	_style_window(main.get_node_or_null("UILayer/ReplayControls"), menu_t, 5, 4)
@@ -195,10 +193,46 @@ func apply(main, font) -> void:
 		_save_and_set(undo_req, "theme", menu_t)
 
 
+func set_strip(main, enabled: bool) -> void:
+	if enabled == _strip_on or not is_instance_valid(main):
+		return
+	_strip_on = enabled
+	var strip = main.get_node_or_null("UILayer/GameUI/BottomBar/OptionsBarContainer/OptionsBar")
+	if strip == null:
+		return
+	if enabled:
+		if _strip_t == null:
+			_strip_t = _strip_theme()
+		var sid = strip.get_instance_id()
+		if not _strip_saved.has(sid):
+			_strip_saved[sid] = [strip, {"theme": strip.theme}]
+		strip.theme = _strip_t
+		for child in strip.get_children():
+			if child is Button and not (child is CheckButton):
+				var cid = child.get_instance_id()
+				if not _strip_saved.has(cid):
+					_strip_saved[cid] = [child, {"flat": child.flat}]
+				child.flat = false
+	else:
+		for id in _strip_saved:
+			var entry = _strip_saved[id]
+			if is_instance_valid(entry[0]):
+				for prop in entry[1]:
+					entry[0].set(prop, entry[1][prop])
+		_strip_saved.clear()
+
+
 func clear() -> void:
 	if not _applied:
 		return
 	_applied = false
+	_strip_on = false
+	for id in _strip_saved:
+		var entry = _strip_saved[id]
+		if is_instance_valid(entry[0]):
+			for prop in entry[1]:
+				entry[0].set(prop, entry[1][prop])
+	_strip_saved.clear()
 	for item in _saved_sb:
 		if is_instance_valid(item[0]):
 			if item[2] == null:

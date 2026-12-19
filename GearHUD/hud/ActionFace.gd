@@ -234,7 +234,9 @@ func _pad(w,h) -> void:
 # last DI, and both numeric readouts, and handles all pointer input.
 func show_dial(di, keep_panel = false, style = 0) -> void:
 	if _dial_label == null:
-		_dial_label = di.get_node("Label")
+		_dial_label = di.get_node_or_null("Label")
+		if _dial_label == null:
+			return
 		_dial_alpha = _dial_label.self_modulate.a
 		_dial_label.self_modulate.a = 0.0
 	var panel = di.get_node_or_null("PlotPanel")
