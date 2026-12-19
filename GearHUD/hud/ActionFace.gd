@@ -231,19 +231,21 @@ func show_dial(di, keep_panel = false) -> void:
 func _dial() -> void:
 	var steel = Color("39434d")
 	var keep_panel = _state.size() > 4 and _state[4]
-	var sx = 0.80 if keep_panel else 1.0
+	var r = max(23.0, min(_state[1].x, _state[1].y) * 0.5) if keep_panel else 23.0
+	var sx = 0.82 if keep_panel else 1.0
+	var sy = r / 23.0
 	for d in [-1,1]:
-		draw_set_transform(Vector2.ZERO,0,Vector2(d * sx,1))
+		draw_set_transform(Vector2.ZERO,0,Vector2(d * sx * sy, sy))
 		draw_colored_polygon(PoolVector2Array([Vector2(14,-20),Vector2(33,-25),Vector2(26,-17),
 			Vector2(32,-18),Vector2(22,-7)]),steel)
 		draw_colored_polygon(PoolVector2Array([Vector2(21,8),Vector2(32,18),Vector2(26,17),
 			Vector2(30,24),Vector2(12,20)]),steel)
 		draw_colored_polygon(PoolVector2Array([Vector2(23,-17),Vector2(29,-21),Vector2(23,-13)]),Color("73818a"))
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	draw_circle(Vector2.ZERO,26,steel)
-	draw_circle(Vector2.ZERO,24,INK)
-	draw_circle(Vector2.ZERO,23,Color("c4182a") if keep_panel else Color("266782"))
-	draw_circle(Vector2.ZERO,22,Color("233441") if _state[3] else Color("10161d"))
+	draw_circle(Vector2.ZERO,r+3,steel)
+	draw_circle(Vector2.ZERO,r+1,INK)
+	draw_circle(Vector2.ZERO,r,Color("c4182a") if keep_panel else Color("266782"))
+	draw_circle(Vector2.ZERO,r-1,Color("233441") if _state[3] else Color("10161d"))
 	if not keep_panel:
 		for i in range(8):
 			draw_set_transform(Vector2.ZERO,TAU*i/8,Vector2.ONE)
@@ -253,7 +255,7 @@ func _dial() -> void:
 		draw_circle(Vector2.ZERO,5,INK)
 		draw_circle(Vector2.ZERO,3,CYAN)
 		draw_circle(Vector2.ZERO,2,INK)
-	var ny = -36 if keep_panel else -33
+	var ny = round(-r - 13.0) if keep_panel else -33
 	var w = floor(_font.get_string_size(_state[2]).x/2)+6
 	_bar(-w-2,ny,2*w+5,11,steel,5)
 	_bar(-w,ny+1,2*w+1,10,INK,4)

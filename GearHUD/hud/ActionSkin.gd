@@ -195,8 +195,8 @@ func _extra(node, style, font) -> void:
 			var pid = panel.get_instance_id()
 			if not _pad_layout.has(pid):
 				_pad_layout[pid] = [panel, panel.size_flags_horizontal, panel.rect_min_size]
-			if panel.rect_min_size.x < 50.0:
-				panel.rect_min_size = Vector2(50.0, panel.rect_min_size.y)
+			if panel.rect_min_size.x < 52.0:
+				panel.rect_min_size = Vector2(52.0, panel.rect_min_size.y)
 			if panel.size_flags_horizontal != Control.SIZE_SHRINK_CENTER:
 				panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			_face(label,label,Face.HEADER,font).show_header(style,label.text,false,label)
