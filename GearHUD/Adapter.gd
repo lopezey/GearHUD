@@ -386,16 +386,18 @@ func _stop_intro() -> void:
 func _update_intro(game, new_match, seeking) -> void:
 	if new_match:
 		_stop_intro()
-	if seeking or game.game_finished or get_node("/root/ReplayManager").playback or get_node("/root/Global").ui_hidden:
+	var replays = get_node("/root/ReplayManager")
+	if seeking or game.game_finished or get_node("/root/Global").ui_hidden:
 		_pending_start = false
 		_stop_intro()
 		return
-	if _pending_start and new_match:
+	var start_at_zero = new_match and game.current_tick <= 2 and bool(_option("round_start", true))
+	if (_pending_start or start_at_zero) and new_match and bool(_option("round_start", true)):
 		_pending_start = false
 		_intro = RoundStart.new()
 		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
-		game.add_child(_intro)
-	if is_instance_valid(_intro) and (not _option("round_start", true) or game.current_tick > 0):
+		_hud.add_child(_intro)
+	if is_instance_valid(_intro) and (not _option("round_start", true) or (not replays.playback and game.current_tick > 2)):
 		_stop_intro()
 
 

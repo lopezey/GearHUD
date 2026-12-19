@@ -5,11 +5,12 @@ const BG = preload("res://GearHUD/hud/SelectBanner.gdshader")
 const INK = Color("0b0c10")
 const BONE = Color("f4f1e8")
 const RED = Color("c4182a")
-const BLUE = Color("1d8df5")
+const P1_COLOR = Color("aca2ff")
+const P2_COLOR = Color("ff7a81")
 const GOLD = Color("ffd415")
 const ICE = Color("9fe0ff")
-const P1_WING = Color("380f18")
-const P2_WING = Color("10223d")
+const P1_WING = Color("221c38")
+const P2_WING = Color("38141c")
 const COUNT = 24
 var css
 var art
@@ -124,7 +125,7 @@ func setup(owner_css):
 	_large = _font(18)
 	_banner_small = _font(9, 0)
 	_banner_large = _font(18, 0)
-	_popup_themes = [_popup_theme(RED, P1_WING), _popup_theme(BLUE, P2_WING)]
+	_popup_themes = [_popup_theme(P1_COLOR, P1_WING), _popup_theme(P2_COLOR, P2_WING), _popup_theme(RED, Color("380f18"))]
 	for i in [0,1]:
 		var display = css.get_node("%%P%dDisplay" % (i+1))
 		_apply_value(display.style_menu, "theme", _popup_themes[i])
@@ -183,19 +184,19 @@ func setup(owner_css):
 	le_theme.set_color("font_color", "LineEdit", Color.white)
 	le_theme.set_color("font_color_uneditable", "LineEdit", Color("8a8e9e"))
 	le_theme.set_color("cursor_color", "LineEdit", RED)
-	le_theme.set_color("selection_color", "LineEdit", P1_WING)
+	le_theme.set_color("selection_color", "LineEdit", Color("380f18"))
 	_apply_value(search.line_edit, "theme", le_theme)
-	_apply_value(search.options_panel, "theme", _popup_themes[0])
+	_apply_value(search.options_panel, "theme", _popup_themes[2])
 	var opt_bg = search.options_panel.get_node_or_null("Control/Panel")
 	if opt_bg != null:
 		_apply_value(opt_bg, "modulate", Color(1, 1, 1, 0.96))
 		_apply_value(opt_bg, "margin_bottom", 4.0)
 	var formats = css.game_settings_panel_container.get_node_or_null("%GameFormats")
 	if formats != null:
-		_apply_value(formats.get_popup(), "theme", _popup_themes[0])
+		_apply_value(formats.get_popup(), "theme", _popup_themes[2])
 	var cap = css.get_node_or_null("%TextureCapWarning")
 	if cap != null:
-		_apply_value(cap, "theme", _popup_themes[0])
+		_apply_value(cap, "theme", _popup_themes[2])
 		var bar = cap.get_node_or_null("VBoxContainer/TitleBar")
 		if bar != null:
 			var tbar = Theme.new()
@@ -204,7 +205,7 @@ func setup(owner_css):
 			_apply_value(bar, "theme", tbar)
 		var body = cap.get_node_or_null("VBoxContainer/Contents")
 		if body != null:
-			var tbody = _popup_theme(RED, P1_WING)
+			var tbody = _popup_theme(RED, Color("380f18"))
 			tbody.set_stylebox("panel", "PanelContainer", _box(INK, null, 0, 0, 0, 0, 8, 8))
 			_apply_value(body, "theme", tbody)
 	_rules.setup(css,self)
@@ -276,7 +277,7 @@ func _side(i):
 		_apply_value(bg,"stretch_mode",TextureRect.STRETCH_SCALE)
 		_apply_value(bg,"material",data[3])
 		_apply_value(bg,"modulate",P1_WING if i == 0 else P2_WING)
-		_apply_value(bg.get_parent().get_node("ColorRectEdge"),"color",RED if i == 0 else BLUE)
+		_apply_value(bg.get_parent().get_node("ColorRectEdge"),"color",P1_COLOR if i == 0 else P2_COLOR)
 	elif _saved.has(bg):
 		bg.material = _saved[bg]["material"]
 		bg.stretch_mode = _saved[bg]["stretch_mode"]
@@ -376,10 +377,10 @@ func _roster():
 		cards.append([b,x,y])
 
 func side_tint(i):
-	return RED if int(clamp(i,0,1)) == 0 else BLUE
+	return P1_COLOR if int(clamp(i,0,1)) == 0 else P2_COLOR
 
 func _side_edge(i):
-	return RED if int(clamp(i,0,1)) == 0 else BLUE
+	return P1_COLOR if int(clamp(i,0,1)) == 0 else P2_COLOR
 
 func _hint_tab(left,col):
 	var d = 1 if left else -1
@@ -467,7 +468,7 @@ func _card(b,x,y,picks):
 	if tag!="":
 		for ch in tag:
 			var p1_tag = ch == "1"
-			var tc = RED if p1_tag else BLUE
+			var tc = P1_COLOR if p1_tag else P2_COLOR
 			var bx = x - 30 if p1_tag else x + 15
 			var by = y - 3 if p1_tag else y + 14
 			_bar(bx,by,13,11,2,tc)
@@ -508,9 +509,7 @@ func _draw():
 		var d = 1 if left else -1
 		var col = side_tint(i)
 		var wing = P1_WING if left else P2_WING
-		var edge = _side_edge(i)
-		_bar(0 if left else 466,172,174,24,9*d,wing)
-		_bar(178 if left else 454,172,8,24,9*d,edge)
+		_bar(0 if left else 454,172,186,24,9*d,wing)
 		_text("P"+str(i+1),16 if left else 624,184,0,Color.white,false,true)
 		if wm != null and wm[0] != null:
 			_banner_wordmark(wm[0],96 if left else 544,184)

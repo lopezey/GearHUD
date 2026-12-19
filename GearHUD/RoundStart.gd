@@ -15,7 +15,8 @@ const BONE = "f4f1e8"
 const INK = "0b0c10"
 const GOLD = "ffd415"
 const RED = "c4182a"
-const BLUE = "1d8df5"
+const P1_COLOR = "aca2ff"
+const P2_COLOR = "ff7a81"
 const VS_END = 0.65
 const DUEL_END = 1.20
 const ROCK_END = 1.92
@@ -115,7 +116,7 @@ func _build_gear() -> void:
 
 func _ready() -> void:
 	name = "GearRoundStart"
-	z_index = -5
+	z_index = 20
 	add_child(_vs)
 	_vs.add_child(_vs_mid)
 	_vs_mid.add_child(_vs_gear)
@@ -127,17 +128,17 @@ func _ready() -> void:
 	_build_gear()
 	_word(_vs_mid, "Versus", 27, 320, 136, "ffffff", 2)
 	# Top-left P1
-	_word(_vs_top, _p1_name, 36, 30, 60, RED, 0, 320.0, -1)
+	_word(_vs_top, _p1_name, 36, 30, 60, P1_COLOR, 0, 320.0, -1)
 	_word(_vs_top, _p1_name, 36, 28, 58, "ffffff", 0, 320.0, -1)
 	_rect(_vs_top, 0, 99, 640, 1, Color(1, 1, 1, 0.85))
-	_word(_vs_top, "PLAYER 1", 9, 28, 103, RED, 1, 0.0, -1)
+	_word(_vs_top, "PLAYER 1", 9, 28, 103, P1_COLOR, 1, 0.0, -1)
 	_rect(_vs_top, 84, 104, 1, 10, Color(1, 1, 1, 0.9))
 	_word(_vs_top, "HEAVEN OR HELL  //  DUEL 1", 9, 91, 103, Color(1, 1, 1, 0.65), 1, 0.0, -1)
 	# Bottom-right P2 (kept clear of the DI wheels and stage floor)
-	_word(_vs_bot, _p2_name, 36, 614, 130, BLUE, 0, 320.0, 1)
+	_word(_vs_bot, _p2_name, 36, 614, 130, P2_COLOR, 0, 320.0, 1)
 	_word(_vs_bot, _p2_name, 36, 612, 128, "ffffff", 0, 320.0, 1)
 	_rect(_vs_bot, 0, 169, 640, 1, Color(1, 1, 1, 0.85))
-	_word(_vs_bot, "PLAYER 2", 9, 612, 173, BLUE, 1, 0.0, 1)
+	_word(_vs_bot, "PLAYER 2", 9, 612, 173, P2_COLOR, 1, 0.0, 1)
 	_rect(_vs_bot, 555, 174, 1, 10, Color(1, 1, 1, 0.9))
 	_word(_vs_bot, "YOUR INPUT BREATHES LIFE INTO THE FIGHT", 9, 548, 173, Color(1, 1, 1, 0.65), 1, 0.0, 1)
 	# DUEL 1
@@ -167,7 +168,6 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
-	global_transform = get_viewport().canvas_transform.affine_inverse()
 	_vs.visible = _elapsed < VS_END
 	_duel.visible = _elapsed >= VS_END and _elapsed < DUEL_END
 	_rock.visible = _elapsed >= DUEL_END
