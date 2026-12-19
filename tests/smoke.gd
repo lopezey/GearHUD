@@ -1,6 +1,10 @@
 # Full tour: counter, combo, undo, F1/F2, whiff. Run it after every change.
 func c(t):
 	var h = main.get_node("HudLayer/HudLayer/GearHud")
+	for side in [1, 2]:
+		var bar = h.get_node("P%d/Super" % side)
+		var fills_right = (bar.global_transform.x.x > 0) == bar.from_left
+		assert(fills_right == (side == 1))
 	print("CHK ", t, " | hud=", h.is_visible_in_tree(), " hp2=%.3f red=%.3f" % [h.get_node("P2/Health")._value, h.get_node("P2/Health")._lost],
 		" combo=", h.get_node("Combo1").visible, " counter=", game.get_child(0).visible, " popup=", h.get_node("Popup1")._kind if h.get_node("Popup1").visible else "-",
 		" super_y=", h.get_node("P1/Super").position.y)

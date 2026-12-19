@@ -26,6 +26,7 @@ func run():
 
 	var page = _page()
 	var vals = page.current_values
+	print("CHK restore_fighter_hud default=False | ", vals.get("restore_fighter_hud"))
 	print("CHK defaults | counter=", vals.get("counter"), " flash=", vals.get("counter_flash"),
 		" ko=", vals.get("ko"), " super=", vals.get("super"), " burst=", vals.get("burst"),
 		" parry=", vals.get("parry"), " cancel=", vals.get("cancel"), " whiff=", vals.get("whiff"))
@@ -36,6 +37,10 @@ func run():
 	win.show_menu(page)
 	yield(sec(0.3), "timeout")
 	yield(shot("options"), "completed")
+	if page is ScrollContainer:
+		page.scroll_vertical = 999
+		yield(sec(0.2), "timeout")
+		yield(shot("options_more"), "completed")
 	win.hide()
 
 	# COUNTER! off: should not show on a counter hit.
@@ -84,4 +89,16 @@ func run():
 	yield(sec(0.1), "timeout")
 	print("CHK cancel_on | popup1=", _popup_kind(1))
 
+	# Simulate an attached health bar using an empty UI node on P1 only.
+	var bar = main.get_node("%P1HealthBar")
+	var custom = Control.new()
+	bar.add_child(custom)
+	var hud = main.get_node("HudLayer/HudLayer/GearHud")
+	for restore in [true, false]:
+		_set("restore_fighter_hud", restore)
+		yield(sec(0.1), "timeout")
+		print("CHK restore=", restore, " | P1=", hud.get_node("P1").visible,
+			" P2=", hud.get_node("P2").visible, " original_alpha=", bar.modulate.a)
+	bar.remove_child(custom)
+	custom.queue_free()
 	get_tree().quit()

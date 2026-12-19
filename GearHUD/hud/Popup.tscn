@@ -1,13 +1,7 @@
-[gd_scene load_steps=6 format=2]
+[gd_scene load_steps=5 format=2]
 
 [ext_resource path="res://GearHUD/hud/Popup.gd" type="Script" id=1]
 [ext_resource path="res://ui/PixeloidSans-Bold.ttf" type="DynamicFontData" id=2]
-
-[sub_resource type="DynamicFont" id=1]
-size = 36
-outline_size = 2
-outline_color = Color( 0, 0, 0, 1 )
-font_data = ExtResource( 2 )
 
 [sub_resource type="DynamicFont" id=2]
 size = 18
@@ -23,7 +17,6 @@ font_data = ExtResource( 2 )
 
 [node name="Popup" type="Node2D"]
 script = ExtResource( 1 )
-big_font = SubResource( 1 )
 small_font = SubResource( 2 )
 tag_font = SubResource( 3 )
 

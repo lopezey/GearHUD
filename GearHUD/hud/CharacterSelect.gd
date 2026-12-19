@@ -1,0 +1,442 @@
+extends Node2D
+# Paint over the game's own buttons. The loader, search, network availability,
+# styles and selection callbacks still belong to CharacterSelect.
+const BG = preload("res://GearHUD/hud/SelectBanner.gdshader")
+const INK = Color("0b0c10")
+const BONE = Color("f4f1e8")
+const RED = Color("c4182a")
+const BLUE = Color("1d8df5")
+const GOLD = Color("ffd415")
+const ICE = Color("9fe0ff")
+const COUNT = 24
+var css
+var art
+var search
+var page = 0
+var pages = 1
+var cards = []
+var _saved = {}
+var _bounds = {}
+var _small
+var _large
+var _arrows = []
+var _tabs = []
+const FILTERS = ["all","favorites","base","modded"]
+const WIDTHS = [42,78,48,63]
+var _last_search = ""
+var _other = false
+var _rules = preload("res://GearHUD/hud/MatchRules.gd").new()
+var _sides = []
+var _layout = []
+
+
+func _font(size):
+	var f = DynamicFont.new()
+	f.font_data = preload("res://ui/PixeloidSans-Bold.ttf")
+	f.size = size
+	f.outline_size = 1 if size == 9 else 2
+	f.outline_color = INK
+	return f
+
+func _save(n, key):
+	if not _saved.has(n):
+		_saved[n] = {}
+	if not _saved[n].has(key):
+		_saved[n][key] = n.get(key)
+
+func _apply_value(n, key, value):
+	_save(n, key)
+	if n.get(key) != value:
+		n.set(key, value)
+
+func _fade(n):
+	if is_instance_valid(n):
+		_apply_value(n, "self_modulate", Color(1,1,1,0))
+
+func _place(n, x, y, w, h):
+	_save(n, "rect_position")
+	_apply_value(n, "rect_size", Vector2(w,h))
+	var pos = to_global(Vector2(x,y))
+	if n.rect_global_position != pos:
+		n.rect_global_position = pos
+
+func setup(owner_css):
+	css = owner_css
+	art = css.get_node("SelectionArt")
+	search = css.searchBar
+	_other = css.has_method("_cc_build") and css.has_method("_visible_pick_name") and css.has_method("_cc_display_name")
+	name = "GearSelect"
+	css.add_child(self)
+	css.move_child(self, css.scroll_container.get_index()+1)
+	_small = preload("res://ui/default_font.tres")
+	_large = _font(18)
+	for i in [0,1]:
+		var display = css.get_node("%%P%dDisplay" % (i+1))
+		var s = "Left" if i == 0 else "Right"
+		var offset = art.get_node(s+"Offset")
+		var bg = offset.get_node("BackgroundPivot/Control/Background"+s)
+		var mat = ShaderMaterial.new()
+		mat.shader = BG
+		var center = Vector2(36 if i == 0 else -36,-94)
+		var local = offset.get_global_transform().xform(center)
+		mat.set_shader_param("center", bg.get_global_transform().affine_inverse().xform(local))
+		mat.set_shader_param("panel", bg.rect_size)
+		_sides.append([display, offset.get_node("Character"+s), bg, mat, center])
+		var b = Button.new()
+		add_child(b)
+		b.rect_position = Vector2(243 if i==0 else 371,194)
+		b.rect_size = Vector2(24,16)
+		b.self_modulate.a = 0
+		b.connect("pressed",self,"_step",[-1 if i==0 else 1])
+		_arrows.append(b)
+		if _other:
+			_save(css._marks[i+1],"rect_position")
+			_fade(css._hints[i+1])
+	if _other:
+		var x = 135
+		for j in range(4):
+			var tab = Button.new()
+			tab.rect_position = Vector2(x+2,195)
+			tab.rect_size = Vector2(WIDTHS[j]+2,18)
+			tab.self_modulate.a = 0
+			tab.connect("pressed",self,"_filter_pick",[j])
+			add_child(tab)
+			_tabs.append(tab)
+			x += WIDTHS[j]+3
+		_arrows[0].rect_position = Vector2(395,196)
+		_arrows[1].rect_position = Vector2(479,196)
+	_fade(css.selecting_label)
+	_apply_value(css.scroll_container,"follow_focus",false)
+	_apply_value(css.scroll_container,"modulate",Color(1,1,1,0))
+	_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,147,338,81,16,"RANDOM"],
+		[css.go_button,264,332,112,25,"GO"]]
+	for entry in _layout:
+		_fade(entry[0])
+	_fade(search.options_button)
+	_rules.setup(css,self)
+
+func clear():
+	_rules.clear()
+	for n in _saved:
+		if is_instance_valid(n):
+			for key in _saved[n]:
+				n.set(key, _saved[n][key])
+	if is_instance_valid(css):
+		css.bttContainer.queue_sort()
+		css.h_box_container.queue_sort()
+		for side in _sides:
+			side[0].queue_sort()
+		if _other:
+			css._apply_layout()
+	get_parent().remove_child(self)
+	queue_free()
+
+# Keep YourOnlySelect in charge of filtering, favorites and persistence.
+func _filter_pick(index):
+	if css._filter != FILTERS[index]:
+		css._filter = FILTERS[index]
+		css._cc_show_filter_name()
+		css.scroll_container.scroll_vertical = 0
+		css._cc_save_state()
+	page = 0
+
+func _step(direction):
+	page = int(clamp(page + direction, 0, pages-1))
+
+func _input(event):
+	if event is InputEventMouseButton and event.pressed and is_visible_in_tree():
+		if not Rect2(12,217,616,112).has_point(to_local(event.position)):
+			return
+		if search.options_panel.visible or css.get_node("%TextureCapDim").visible:
+			return
+		for data in _sides:
+			if data[0].style_menu.visible or data[0].random_menu.visible:
+				return
+		if event.button_index in [BUTTON_WHEEL_UP,BUTTON_WHEEL_DOWN]:
+			_step(1 if event.button_index == BUTTON_WHEEL_DOWN else -1)
+			get_tree().set_input_as_handled()
+
+# Cache the visible portion of padded portrait textures without copying their pixels.
+func _region(tex):
+	if not _bounds.has(tex):
+		var r = Rect2(Vector2.ZERO,tex.get_size())
+		if not (tex is AnimatedTexture) and not (tex is ViewportTexture) and max(r.size.x,r.size.y) <= 2048:
+			var im = tex.get_data()
+			if im != null and im.get_width() > 0:
+				if im.is_compressed():
+					im.decompress()
+				if not im.is_compressed():
+					var used = im.get_used_rect()
+					if used.size.x>0 and used.size.y>0:
+						r = used
+		_bounds[tex] = r
+	return _bounds[tex]
+
+func _side(i):
+	var data = _sides[i]
+	var d = data[0]
+	var banner = data[1]
+	var bg = data[2]
+	# Keep the game's animated offset; tint default wings to Strive crimson (P1) / navy-blue (P2).
+	if bg.texture == art.default_background:
+		_apply_value(bg,"stretch_mode",TextureRect.STRETCH_SCALE)
+		_apply_value(bg,"material",data[3])
+		_apply_value(bg,"modulate",Color("380f18") if i == 0 else Color("10223d"))
+		_apply_value(bg.get_parent().get_node("ColorRectEdge"),"color",RED if i == 0 else BLUE)
+	elif _saved.has(bg):
+		bg.material = _saved[bg]["material"]
+		bg.stretch_mode = _saved[bg]["stretch_mode"]
+	if banner.texture != null:
+		var size = banner.texture.get_size()
+		var r = _region(banner.texture)
+		var scale_by = min(160.0/max(1,r.size.y),198.0/max(1,r.size.x))
+		var mid = r.position + r.size/2
+		if banner.flip_h:
+			mid.x = size.x-mid.x
+		_save(banner,"rect_position")
+		_apply_value(banner,"rect_size",size)
+		_apply_value(banner,"rect_scale",Vector2.ONE*scale_by)
+		banner.rect_position = (data[4]-mid*scale_by).round()
+	_fade(d.get_node("%PlayerLabel"))
+	var label = d.get_node("%CharacterLabel")
+	if label.align != Label.ALIGN_LEFT:
+		_fade(label)
+	elif _saved.has(label):
+		label.self_modulate = _saved[label]["self_modulate"]
+	var portrait = d.get_node("%CharacterPortrait")
+	_place(portrait,74 if i==0 else 502,54,64,64)
+	var x = 19 if i==0 else (531 if _other else 485)
+	_place(d.style_buttons,x,199,92,16)
+	_place(d.style_menu_button,x,199,66,16)
+	_place(d.random_menu_button,x+71,199,19,16)
+	_fade(d.style_menu_button)
+	_fade(d.random_menu_button)
+
+func refresh():
+	_rules.refresh(self)
+	for i in [0,1]:
+		_side(i)
+	for e in _layout:
+		_place(e[0],e[1],e[2],e[3],e[4])
+	var box = search.options_button.get_parent()
+	_place(box,71,354-box.rect_size.y,70,box.rect_size.y)
+	_place(search.options_button,71,338,70,16)
+	var narrow = search.line_edit.text != ""
+	_place(search.line_edit,413,338,111 if narrow else 213,16)
+	_place(search.clear_button,526,338,41,16)
+	_place(search.show_all_button,568,338,65,16)
+	if _other:
+		# YourOnlySelect animates children of the wordmark; fading just the
+		# parent leaves those children over the lower rows.
+		for side in [1,2]:
+			css._marks[side].rect_position = Vector2(-1200,-1200)
+		_place(css._filter_btn,-300,194,61,16)
+		_place(css._empty_label,215,255,210,26)
+	if css.chat_button.visible:
+		_place(css.chat_button,5,145,62,24)
+	_fade(css.loadingLabel)
+	_place(css.importWarningLabel,4,305,632,12)
+	_roster()
+	update()
+
+func _roster():
+	var scroll = css.scroll_container
+	_place(scroll,0,217,640,113)
+	var entries = []
+	for b in css.bttContainer.get_children():
+		if b is Button and b.visible:
+			entries.append(b)
+	if _last_search != search.line_edit.text:
+		page = 0
+		_last_search = search.line_edit.text
+	pages = max(1,int(ceil(entries.size()/float(COUNT))))
+	page = min(page,pages-1)
+	_arrows[0].disabled = page == 0
+	_arrows[1].disabled = page+1 == pages
+	cards.clear()
+	var total = min(COUNT,entries.size()-page*COUNT)
+	for idx in range(entries.size()):
+		var b = entries[idx]
+		var j = idx-page*COUNT
+		if j<0 or j>=COUNT:
+			_apply_value(b,"rect_position",Vector2(-2000,-2000))
+			continue
+		var row = j/8
+		var cols = min(8,total-row*8)
+		var x = 320+(j%8)*60-(cols-1)*30+int((min(3,ceil(total/8.0))-1-2*row)*12)
+		var y = 220+row*37
+		_save(b,"rect_position")
+		_apply_value(b,"rect_scale",Vector2(56,34)/b.rect_size)
+		b.rect_global_position = to_global(Vector2(x-28,y))
+		cards.append([b,x,y])
+
+func side_tint(i):
+	return RED if int(clamp(i,0,1)) == 0 else BLUE
+
+func _side_edge(i):
+	return GOLD if int(clamp(i,0,1)) == 0 else ICE
+
+func _ready_stamp(x,y,left):
+	var ang = -0.07 if left else 0.07
+	var k = 4 if left else -4
+	draw_set_transform(Vector2(x,y),ang,Vector2.ONE)
+	_bar(-42,-11,84,22,k,Color.white)
+	_bar(-41,-10,82,20,k,Color("262a32"))
+	_text_at("READY",Vector2(x,y),ang,2 if left else -2,0,74,Color.white,true)
+
+func _edge_label(t,x,y,rot,color):
+	_text_at(t,Vector2(x,y),rot,0,0,0,color,false)
+
+func _bar(x,y,w,h,k,c):
+	draw_colored_polygon(PoolVector2Array([Vector2(x+k,y),Vector2(x+w+k,y),Vector2(x+w,y+h),Vector2(x,y+h)]),c)
+
+func _text_at(t,origin,rot,x,y,limit=0,color=BONE,big=false):
+	var font = _large if big else _small
+	var width = font.get_string_size(t).x
+	var factor = min(1.0,limit/max(1.0,width)) if limit>0 else 1.0
+	var local = Vector2(round(x-width*factor/2),round(y+font.get_ascent()-font.get_height()/2))
+	var xform = Transform2D(rot,origin) * Transform2D(0.0,local) * Transform2D().scaled(Vector2(factor,1.0))
+	draw_set_transform_matrix(xform)
+	draw_string(font,Vector2.ZERO,t,color)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+func _text(t,x,y,limit=0,color=BONE,big=false):
+	_text_at(t,Vector2.ZERO,0.0,x,y,limit,color,big)
+
+func _button(b,x,y,w,t):
+	if not b.is_visible_in_tree():
+		return
+	var hot = not b.disabled and (b.is_hovered() or b.has_focus())
+	var edge = side_tint(css.current_player-1) if hot else Color("414552")
+	if b == css.go_button:
+		_bar(264,332,104,25,8,Color("482131") if b.disabled else RED)
+		for xx in [258,371]:
+			_bar(xx,332,3,25,8,edge if b.disabled else GOLD)
+		_text(t,320,344,98,GOLD if hot else BONE,true)
+	else:
+		_bar(x,y,w,16,5,edge)
+		_bar(x+1,y+1,w-2,14,5,Color("14161e"))
+		_text(t,x+w/2+2,y+8,w-2,side_tint(css.current_player-1) if hot else BONE)
+
+func _card(b,x,y,picks):
+	var tag = ""
+	for i in [0,1]:
+		if picks[i] == b.name:
+			tag += str(i+1)
+	var hot = b.is_hovered() or b.has_focus()
+	var c = side_tint(css.current_player-1) if hot else Color("535862")
+	var bg = Color("22262e")
+	if tag!="":
+		c = side_tint(0 if tag.begins_with("1") else 1)
+		bg = c.darkened(0.65)
+	var k = 2 if hot or tag!="" else 1
+	_bar(x-29,y,56,34,3,c)
+	_bar(x-29+k,y+k,56-2*k,34-2*k,3,bg)
+	var figure = b.get_node_or_null("CCFigureClip/Figure") if _other else null
+	var icon = figure if figure != null else b.get_node_or_null("ClipContents/TextureRect")
+	if icon != null and icon.texture != null:
+		var tex = icon.texture
+		var r = Rect2(Vector2.ZERO,tex.get_size()) if figure != null else _region(tex)
+		var size = (r.size*(20.0/max(1,max(r.size.x,r.size.y)))).round()
+		var dest = Rect2((Vector2(x,y+12)-size/2).round(),size)
+		var tint = Color.white
+		tint.a = b.modulate.a * (figure.self_modulate.a if figure != null else 1.0)
+		draw_texture_rect_region(tex,dest,r,tint)
+	_bar(x-28,y+24,54,10,1,INK)
+	var dim = b.modulate.a < 0.5 or (b.disabled and css.go_button.disabled and tag=="")
+	_text(b.text,x,y+29,53,Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE))
+	var star = b.get_node_or_null("CCStar") if _other else null
+	if star != null and star.visible:
+		_bar(x+12,y,14,12,3,INK)
+		draw_set_transform(Vector2(x+15,y+1),0,Vector2.ONE)
+		for part in star.get_children():
+			if part is Polygon2D:draw_colored_polygon(part.polygon,part.color)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	if tag!="":
+		for ch in tag:
+			var p1_tag = ch == "1"
+			var tc = RED if p1_tag else BLUE
+			var bx = x - 30 if p1_tag else x + 15
+			var by = y - 3 if p1_tag else y + 14
+			_bar(bx,by,13,11,2,tc)
+			_text(ch,bx+7,by+5,12,BONE)
+
+func _draw():
+	if not is_instance_valid(css) or _sides.size()!=2:
+		return
+	# Subtle Strive-style vertical edge text along the outer margins.
+	_edge_label("PLAYER 1  //  VERSUS",8,92,-PI*0.5,Color(1,1,1,0.35))
+	_edge_label("PLAYER 2  //  VERSUS",632,92,PI*0.5,Color(1,1,1,0.35))
+	var picks = ["",""]
+	for i in [0,1]:
+		var display = _sides[i][0]
+		var label = display.get_node("%CharacterLabel")
+		var shown = label.text if display.is_visible_in_tree() and display.get_node("%CharacterPortrait").is_visible_in_tree() else ""
+		var pick = css.selected_characters.get(i+1)
+		if _other:
+			# Respect the other selector's online concealment, even when a
+			# remote pick is already stored internally.
+			picks[i] = css._visible_pick_name(i+1)
+			var picked = css._pick_button(i+1)
+			if is_instance_valid(picked):
+				shown = css._cc_display_name(picked)
+			elif not css.singleplayer and i+1!=css.current_player:
+				shown = ""
+		elif pick != null and shown!="":
+			picks[i] = pick.get("name","")
+		var left = i==0
+		var d = 1 if left else -1
+		var col = side_tint(i)
+		var edge = _side_edge(i)
+		_bar(0 if left else 466,172,174,24,9*d,col)
+		_bar(178 if left else 454,172,8,24,9*d,edge)
+		_text("P"+str(i+1),16 if left else 624,184,0,Color.white)
+		_text(shown.to_upper(),96 if left else 544,184,128,Color.white,true)
+		if picks[i] != "":
+			_ready_stamp(58 if left else 582,158,left)
+		elif _other and css._hints[i+1].visible:
+			_bar(5 if left else 551,149,84,17,5,INK)
+			_bar(4 if left else 550,165,84,2,5,col)
+			_text("CLICK TO CHANGE",49 if left else 594,157,80,col)
+		var x = 19 if left else (531 if _other else 485)
+		_button(display.style_menu_button,x,199,65,"STYLES")
+		_button(display.random_menu_button,x+71,199,18,"?")
+	_rules.captions(self)
+	if _other:
+		var ready=css.singleplayer and css._both_picked()
+		var status="READY TO FIGHT" if ready else css.selecting_label.text
+		var accent=BONE if ready else side_tint(css.current_player-1)
+		if css.loadingLabel.visible and css.loadingLabel.percent_visible>0 and css.loadingLabel.text!="":
+			status=css.loadingLabel.text
+		_bar(211,170,213,17,5,INK)
+		for j in [0,1]:
+			_bar(208+j*219,170,3,17,5,side_tint(j))
+		_text(status,320,178,200,accent)
+		var x=135
+		for j in range(4):
+			var active=css._filter==FILTERS[j]
+			var w=WIDTHS[j]
+			_bar(x,195,w,18,6,RED if active else (BONE if _tabs[j].is_hovered() or _tabs[j].has_focus() else Color("424553")))
+			if not active:_bar(x+1,196,w-2,16,6,Color("161820"))
+			_text(["ALL","FAVORITES","BASE","MODDED"][j],x+w/2+3,204)
+			x+=w+3
+		_button(_arrows[0],395,196,21,"<")
+		_button(_arrows[1],479,196,21,">")
+		_bar(420,196,58,16,4,INK)
+		_text("%d / %d" % [page+1,pages],449,204,55)
+	else:
+		if css.selecting_label.visible:
+			_bar(219,170,197,18,5,INK)
+			_text(css.selecting_label.text,320,179,192,side_tint(css.current_player-1))
+		_button(_arrows[0],244,194,18,"<")
+		_button(_arrows[1],371,194,18,">")
+		if css.loadingLabel.visible and css.loadingLabel.percent_visible>0 and css.loadingLabel.text!="":
+			_text(css.loadingLabel.text,320,202,100,BONE)
+		else:
+			_text("%d / %d" % [page+1,pages],320,202,90,BONE)
+	for card in cards:
+		if is_instance_valid(card[0]):
+			_card(card[0],card[1],card[2],picks)
+	for e in _layout:
+		_button(e[0],e[1],e[2],e[3],e[5])
+	_button(search.options_button,71,338,70,"OPTIONS")

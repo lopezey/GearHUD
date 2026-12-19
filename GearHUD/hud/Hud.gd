@@ -10,6 +10,8 @@ const BLUE_CHARGING = [Color("1b4a78"), Color("25649f")]
 const BONE = Color("f4f1e8")
 const LOW_CLOCK = Color("ff4a38")
 const SUPER_BOTTOM = 274.0
+# Keep the level texture and the meter clear of the raised category tips.
+const ACTION_CLEARANCE = 17.0
 const TRAIL_SPEED = 1.0  # share of the bar per second
 const LEVEL_TEX = [
 	preload("res://ui/SuperLevels/super_level1.png"),
@@ -30,14 +32,13 @@ var _last_level = {1: -1, 2: -1}
 var _last_name_color = {1: null, 2: null}
 var _last_low = null
 var _super_bottom = SUPER_BOTTOM
-var _super_y = SUPER_BOTTOM - 10
+var _super_y = SUPER_BOTTOM - ACTION_CLEARANCE
 
 
 func _ready() -> void:
 	for side in [1, 2]:
 		var icons = get_node("P%d/Icons" % side)
-		icons.mirrored = side == 2
-		icons.font = get_node("Ticks").get_font("font")
+		icons.setup(side == 2, $Ticks.get_font("font"))
 
 
 func show_side(side: int, on: bool) -> void:
@@ -105,7 +106,7 @@ func _place_super(state: Dictionary, snap: bool, delta: float) -> void:
 	for side in [1, 2]:
 		if state[side].panel_top >= 0:
 			_super_bottom = min(_super_bottom, state[side].panel_top)
-	var target = (state.floor_y if state.watching else _super_bottom) - 10
+	var target = state.floor_y - 10 if state.watching else _super_bottom - ACTION_CLEARANCE
 	if snap or abs(target - _super_y) < 1.5:
 		_super_y = target
 	else:
@@ -119,5 +120,5 @@ func new_match() -> void:
 
 
 # kind: "super", "burst", "parry", "whiff" or "cancel"
-func popup(side: int, kind: String, text: String = "", tag: String = "") -> void:
-	get_node("Popup%d" % side).show_kind(kind, get_node("Combo%d" % side).visible, text, tag)
+func popup(side: int, kind: String, text: String = "", tag: String = "", style := 0) -> void:
+	get_node("Popup%d" % side).show_kind(kind, get_node("Combo%d" % side).visible, text, tag, style)

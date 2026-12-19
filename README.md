@@ -14,20 +14,35 @@ A Guilty Gear Strive-inspired, client-side HUD mod for **Your Only Move Is HUSTL
 | **SUPER** | **Strive Combo Counter** |
 | ![1000 CUTS super callout](images/super.png) | ![Strive-style combo counter with 7 slanted waveform bars](images/combo.png) |
 
+<div align="center">
+
+![Guilty Gear Strive Versus character select screen](images/character_select.png)
+
+</div>
+
 ## Features
 
 - **Strive-style top bar:** health bars tuck behind the circular portraits with fighter names (or player usernames + custom colors in online matches) directly on the bar, a thorned center clock showing seconds and ticks, and a 75% Whiff Cancel notch on the Burst bar.
+- **Character select screen** is on by default, styled after Guilty Gear Strive's Versus screen with crimson P1 / cobalt-blue P2 wings and banners, tilted `READY` lock-in stamps, vertical `PLAYER 1 // VERSUS` / `PLAYER 2 // VERSUS` edge labels, and red `1` / blue `2` roster corner badges. Browse 24 named portraits per page using the arrows or mouse wheel. Turn it off in Mod Options → Gear HUD to restore the original selector or another installed selector.
+- **Your Only Select** provides portrait framing and opacity, right-click favorites, filters, and local click-to-change picks when both mods are active. Gear HUD uses its own 8-column grid and nameplates. Turn off **Character select screen** to use Your Only Select’s column setting and wordmarks.
+- **Action selection** defaults to Gear. Choose Roman Cancel under Mod Options â†’ Gear HUD â†’ Action selection style for cyan highlights and compact switches. F2 restores the original controls.
+- **Air Options and Free Cancels** sit between each portrait and Burst. Spent charges dim, counts above four use a number, and fighters with air gauges keep a fuel bar.
 - **Full-screen `COUNTER!` and KO moments:** `COUNTER!` and KO callouts (`SLASH!`, `PERFECT`, `TIME'S UP`, `DOUBLE K.O.`) render behind the fighters on the stage floor with a diagonal cut, plus a `PLAYER 1 WIN` / `PLAYER 2 WIN` banner replacing the plain win label.
-- **Action callouts:** slashed banners for **SUPER** (showing the move's actual name and super level), **BURST!**, **PARRY!**, **FREE CANCEL**, and **WHIFF**.
-- **Two combo counter styles:** switch between **Strive** (default — translucent game combo digits that grow with hit count, 7 slanted waveform bars, and `Beat` on combo end) and **Classic** (slashed red/yellow bands) in Mod Options.
-- **Custom HUD compatibility:** fighters that bring their own custom HUD (such as Hacker, Green, Red, and Wrath) keep their side untouched.
+- **Side pop-ups** use Outlined text by default. Choose Compact bands for color accents. Super shows the move and level for 1.4 seconds, Burst and Parry hold for 1.2 seconds, and Free Cancel and Whiff hold for 1 second.
+- **Turn information** includes last move nameplates beneath the health bars and a frame advantage banner above the action buttons.
+- **Round start** shows `DUEL 1` followed by `LET'S ROCK!`.
+- **DI and character controls** style the existing inputs, including Mutantâ€™s Juke and Cowboyâ€™s Sight.
+- **Two combo counter styles:** switch between **Strive** (default â€” translucent game combo digits that grow with hit count, 7 slanted waveform bars, and `Beat` on combo end) and **Classic** (slashed red/yellow bands) in Mod Options.
+- **Custom health bars** are replaced by Gear HUD by default. Enable **Restore custom fighter health bars** in Mod Options to keep a fighterâ€™s own HUD on their side. The other player can still use Gear HUD.
 - **Visual only (`client_side: true`):** never writes to match state, safe for online play and replays.
 
 ## Controls & Mod Options
 
-- **`F2`** — swap between Gear HUD and the vanilla HUD at any time.
-- **`F1`** — the game's built-in toggle still hides everything cleanly.
-- **Mod Options → Gear HUD** — toggle `COUNTER!`, `COUNTER! flash brightness (%)`, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`, and **Combo counter style** (`Strive` / `Classic`).
+- **`F2`** â€” swap between Gear HUD and the vanilla HUD at any time.
+- **`F1`** â€” the game's built-in toggle still hides everything cleanly.
+- **Mod Options â†’ Gear HUD** â€” toggle `COUNTER!`, `COUNTER! flash brightness (%)`, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`, and **Combo counter style** (`Strive` / `Classic`).
+
+Scroll down in **Mod Options â†’ Gear HUD** to choose **Side pop-up style** and turn frame advantage, last move nameplates, round start, the DI wheel, and character-specific controls on or off independently.
 
 ![Gear HUD page in Mod Options](images/options.png)
 
@@ -36,7 +51,7 @@ A Guilty Gear Strive-inspired, client-side HUD mod for **Your Only Move Is HUSTL
 ### Manual (from source)
 
 1. Clone or download this repository.
-2. Build `GearHUD.zip` with PowerShell (do not zip with Explorer or `Compress-Archive` — Windows backslashes make the game's mod loader skip the zip):
+2. Build `GearHUD.zip` with PowerShell (do not zip with Explorer or `Compress-Archive` â€” Windows backslashes make the game's mod loader skip the zip):
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File build_mod.ps1
@@ -60,4 +75,9 @@ python tests/test_in_game.py tests/options.gd
 python tests/test_in_game.py tests/ko.gd
 python tests/test_in_game.py tests/super_burst.gd
 python tests/test_in_game.py tests/hud_polish.gd
+python tests/test_in_game.py tests/air_cancel.gd
+python tests/test_in_game.py tests/action_style.gd
+python tests/test_in_game.py tests/turn_hud.gd
+python tests/test_in_game.py tests/character_select.gd
+python tests/test_in_game.py tests/select_compat.gd
 ```

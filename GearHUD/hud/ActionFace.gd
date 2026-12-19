@@ -1,0 +1,239 @@
+extends Node2D
+# Non-interactive decoration. Redraw only when the underlying control changes.
+enum { HEADER, TURN, MARK, DIAL, PAD }
+const ROMAN = 1
+const GOLD = Color("ffd257")
+const STEEL = Color("414e5a")
+const CYAN = Color("65e6ff")
+const INK = Color("090b0e")
+const WHITE = Color("f4f1e8")
+const COLORS = {"Attack": Color("ffd415"), "Movement": Color("d0e3e8"), "Defense": Color("e06bcc"), "Special": Color("ff4458"), "Super": Color("43afff")}
+var _dial_label
+var _dial_alpha
+var generation = 0
+var _original
+var _alpha = 1.0
+var _kind
+var _font
+var _plain
+var _state = []
+
+
+func setup(original, kind, font, plain) -> void:
+	_kind = kind
+	_font = font
+	_plain = plain
+	_original = original
+	if original != null:
+		# Preserve inherited modulation, including last-move indicators and Hold.
+		_alpha = original.self_modulate.a
+		original.self_modulate.a = 0.0
+
+
+func restore() -> void:
+	if is_instance_valid(_dial_label):
+		_dial_label.self_modulate.a = _dial_alpha
+	if is_instance_valid(_original):
+		_original.self_modulate.a = _alpha
+
+
+func _change(state: Array) -> void:
+	if state != _state:
+		_state = state
+		update()
+
+
+func show_header(style, category, active, label) -> void:
+	_change([style, get_parent().rect_size, category, active, label.text, label.modulate])
+
+
+func show_turn(style, btn, hold, chosen) -> void:
+	if hold and position != btn.rect_position:
+		position = btn.rect_position
+	_change([style, btn.rect_size, btn.text.strip_edges(), btn is CheckButton, btn.pressed if not hold else chosen,
+		btn.disabled, btn.name == "SelectButton", btn.is_hovered() or btn.has_focus(), hold, btn.icon])
+
+
+func show_mark(style) -> void:
+	_change([style, get_parent().rect_size])
+
+
+func _draw() -> void:
+	if _state.empty():
+		return
+	var size = _state[1]
+	match _kind:
+		HEADER: _header(size.x, size.y)
+		TURN: _turn(size.x, size.y)
+		MARK: _mark(size)
+		DIAL: _dial()
+		PAD: _pad(size.x,size.y)
+
+
+func _bar(x, y, w, h, color, lean = 0) -> void:
+	draw_colored_polygon(PoolVector2Array([Vector2(x+lean,y), Vector2(x+w,y),
+		Vector2(x+w-lean,y+h), Vector2(x,y+h)]), color)
+
+
+func _gem(x, y, r, color) -> void:
+	draw_colored_polygon(PoolVector2Array([Vector2(x-r,y), Vector2(x,y-r),
+		Vector2(x+r,y), Vector2(x,y+r)]), color)
+
+
+func _text(value, center, h, tone) -> void:
+	var font = _plain if tone == INK else _font
+	var x = center - floor(font.get_string_size(value).x / 2)
+	draw_string(font, Vector2(x, floor((h-font.get_height())/2)+font.get_ascent()), value, tone)
+
+
+func _metal(w, h, active) -> void:
+	var edge = Color("98642e") if active else STEEL
+	draw_colored_polygon(PoolVector2Array([Vector2(0,0), Vector2(w,0), Vector2(w-3,4),
+		Vector2(w,h), Vector2(0,h), Vector2(3,4)]), edge)
+	draw_colored_polygon(PoolVector2Array([Vector2(3,1), Vector2(w-3,1), Vector2(w-5,5),
+		Vector2(w-2,h-1), Vector2(2,h-1), Vector2(5,5)]), Color("49271b") if active else Color("121922"))
+	for sign_ in [1,-1]:
+		draw_set_transform(Vector2(0 if sign_ == 1 else w, 0), 0, Vector2(sign_,1))
+		draw_colored_polygon(PoolVector2Array([Vector2(0,-2),Vector2(9,1),Vector2(4,2),Vector2(6,6)]),edge)
+		draw_colored_polygon(PoolVector2Array([Vector2(0,h+2),Vector2(7,h-4),Vector2(5,h-1),Vector2(10,h)]),edge)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+func _header(w, h) -> void:
+	var active = _state[3]
+	var original = _state[5]
+	var tone = Color("c2c8cc")
+	if _state[0] == ROMAN:
+		if active:
+			_bar(0,0,w,11,Color("13343d"),3)
+			draw_colored_polygon(PoolVector2Array([Vector2(w/2-4,12),Vector2(w/2+4,12),Vector2(w/2,15)]),CYAN)
+		_bar(1,11,w-2,1,Color("25313b"))
+		var length = w-2 if active else 18
+		_bar((w-length)/2,10,length,2,CYAN if active else COLORS.get(_state[2], GOLD),2)
+		tone = CYAN if active else Color("969da4")
+	else:
+		_metal(w,12,active)
+		_gem(w/2,12,3,GOLD if active else STEEL)
+		_gem(w/2,12,1,INK)
+		if active:
+			tone = GOLD
+	# Retain the game's hover, prediction and move-name feedback.
+	if original == Color.green:
+		tone = Color("60e69b")
+	elif original == Color.white and not active:
+		tone = WHITE
+	_text(_state[4], w/2, h, tone)
+
+
+func _turn(w, h) -> void:
+	var toggle = _state[3]
+	var dim = _state[5]
+	var checked = _state[4] and not dim
+	var lock = _state[6]
+	var hot = (checked or lock) and not dim
+	var hover = _state[7] and not dim
+	var tone = WHITE
+	if _state[0] == ROMAN:
+		if lock and hot:
+			_bar(0,0,w,h-1,WHITE if hover else CYAN,4)
+			tone = INK
+		else:
+			_bar(2,h-1,w-4,1,CYAN if hover else Color("293941"))
+			if checked or _state[8]:
+				tone = CYAN
+		if toggle:
+			_bar(w-15,4,12,4,Color("304049"))
+			_bar(w-8 if checked else w-15,2,5,8,CYAN if checked else Color("7a848b"))
+	else:
+		_metal(w,h-1,hot)
+		tone = GOLD if hot else Color("d2d6d8")
+		if hover:
+			_bar(5,h-2,w-10,1,GOLD)
+			tone = WHITE
+		if toggle:
+			_gem(w-10,floor(h/2),5,GOLD if checked else STEEL)
+			_gem(w-10,floor(h/2),3,Color("cf6525") if checked else INK)
+			if checked:
+				_gem(w-10,floor(h/2),2,WHITE)
+	var center = floor(w/2) - (5 if toggle else 0)
+	if _state[9] != null:
+		var side = min(16, h-2)
+		draw_texture_rect(_state[9],Rect2(3,floor((h-side)/2),side,side),false,Color(1,1,1,0.5 if dim else 1.0))
+		center += floor(side/2)
+	_text(_state[2],center,h,Color("656d77") if dim else tone)
+
+
+func _mark(size) -> void:
+	var roman = _state[0] == ROMAN
+	draw_rect(Rect2(Vector2.ZERO,size),Color(0.03,0.85,1,0.14) if roman else Color(1,0.52,0.05,0.16))
+	for i in range(4):
+		draw_set_transform(size/2,i*PI/2,Vector2.ONE)
+		var r = -size.x/2
+		if roman:
+			_bar(r,r,6,2,CYAN)
+			_bar(r,r,2,6,CYAN)
+		else:
+			draw_colored_polygon(PoolVector2Array([Vector2(r,r),Vector2(r+7,r),Vector2(r+2,r+2),Vector2(r,r+7)]),GOLD)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+func show_pad(style,panel) -> void:
+	_change([style,panel.rect_size])
+
+
+func _pad(w,h) -> void:
+	var edge = Color("226078") if _state[0] == ROMAN else Color("39434d")
+	var tip = CYAN if _state[0] == ROMAN else GOLD
+	draw_colored_polygon(PoolVector2Array([Vector2(0,0),Vector2(w,0),Vector2(w,h-5),
+		Vector2(w-5,h),Vector2(5,h),Vector2(0,h-5)]),edge)
+	draw_colored_polygon(PoolVector2Array([Vector2(1,1),Vector2(w-1,1),Vector2(w-1,h-6),
+		Vector2(w-6,h-1),Vector2(6,h-1),Vector2(1,h-6)]),Color("10161d"))
+	for d in [-1,1]:
+		draw_set_transform(Vector2(w if d < 0 else 0,0),0,Vector2(d,1))
+		draw_colored_polygon(PoolVector2Array([Vector2(0,0),Vector2(13,0),Vector2(5,4),
+			Vector2(8,4),Vector2(0,min(13,h/2))]),edge)
+		draw_colored_polygon(PoolVector2Array([Vector2(0,h-8),Vector2(8,h),Vector2(4,h),Vector2(0,h-4)]),tip)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+# Draw beneath the native nub. The game still draws the current direction,
+# last DI, and both numeric readouts, and handles all pointer input.
+func show_dial(di) -> void:
+	if _dial_label == null:
+		_dial_label = di.get_node("Label")
+		_dial_alpha = _dial_label.self_modulate.a
+		_dial_label.self_modulate.a = 0.0
+	var center = di.rect_position + di.panel.rect_position + di.midpoint()
+	if position != center:
+		position = center
+	_change([0,di.panel.rect_size,_dial_label.text,di.panel.flash])
+
+
+func _dial() -> void:
+	var steel = Color("39434d")
+	for d in [-1,1]:
+		draw_set_transform(Vector2.ZERO,0,Vector2(d,1))
+		draw_colored_polygon(PoolVector2Array([Vector2(14,-20),Vector2(33,-25),Vector2(26,-17),
+			Vector2(32,-18),Vector2(22,-7)]),steel)
+		draw_colored_polygon(PoolVector2Array([Vector2(21,8),Vector2(32,18),Vector2(26,17),
+			Vector2(30,24),Vector2(12,20)]),steel)
+		draw_colored_polygon(PoolVector2Array([Vector2(23,-17),Vector2(29,-21),Vector2(23,-13)]),Color("73818a"))
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	draw_circle(Vector2.ZERO,26,steel)
+	draw_circle(Vector2.ZERO,24,INK)
+	draw_circle(Vector2.ZERO,23,Color("266782"))
+	draw_circle(Vector2.ZERO,22,Color("233441") if _state[3] else Color("10161d"))
+	for i in range(8):
+		draw_set_transform(Vector2.ZERO,TAU*i/8,Vector2.ONE)
+		draw_line(Vector2(4,0),Vector2(19,0),Color("314351"))
+		draw_colored_polygon(PoolVector2Array([Vector2(22,-2),Vector2(22,2),Vector2(18,0)]),CYAN if i%2==0 else Color("8197a5"))
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	draw_circle(Vector2.ZERO,5,INK)
+	draw_circle(Vector2.ZERO,3,CYAN)
+	draw_circle(Vector2.ZERO,2,INK)
+	var w = floor(_font.get_string_size(_state[2]).x/2)+6
+	_bar(-w-2,-33,2*w+5,11,steel,5)
+	_bar(-w,-32,2*w+1,10,INK,4)
+	_bar(-w-1,-23,2*w-2,2,Color("ffd415"),2)
+	draw_set_transform(Vector2(0,-33),0,Vector2.ONE)
+	_text(_state[2],0,11,WHITE)

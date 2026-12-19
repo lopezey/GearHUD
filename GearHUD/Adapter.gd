@@ -2,6 +2,11 @@ extends Node
 # The only file that reads the match. It turns it into a plain dictionary for Hud.gd
 # and tidies the vanilla HUD out of the way. It never changes the match itself.
 
+const SelectSkin = preload("res://GearHUD/hud/CharacterSelect.gd")
+var _select_skin = null
+const TurnInfo = preload("res://GearHUD/hud/TurnInfo.gd")
+const RoundStart = preload("res://GearHUD/RoundStart.gd")
+const ActionSkin = preload("res://GearHUD/hud/ActionSkin.gd")
 const HUD = preload("res://GearHUD/hud/Hud.tscn")
 
 # Vanilla pieces this HUD replaces, per player (%d). Faded instead of hidden, because
@@ -17,6 +22,7 @@ const PLAIN_FRAME = {1: preload("res://ui/healthbar2.png"), 2: preload("res://ui
 const PLAIN_PARTS = ["HealthBarTrail", "GhostHealthBar", "HpCount"]
 # Vanilla labels that stay, moved out from under the new pieces.
 const MOVED = {
+	"%AdvantageLabel": Vector2(0, -7), "%BlockAdvantageLabel": Vector2(0, -7),
 	"%NeutralLabel": Vector2(0, 42),
 	"%P1AdvantageLabel": Vector2(60, 44), "%P1SadnessLabel": Vector2(60, 44), "%P1BraceLabel": Vector2(60, 44), "%P1GuardBreakLabel": Vector2(60, 44),
 	"%P2AdvantageLabel": Vector2(-60, 44), "%P2SadnessLabel": Vector2(-60, 44), "%P2BraceLabel": Vector2(-60, 44), "%P2GuardBreakLabel": Vector2(-60, 44),
@@ -40,6 +46,15 @@ var _tick = -1
 var _last_move = {}
 var _mod_options = null
 var _hud_check = 0
+var _restore_fighter_hud = false
+var _portraits = {}
+var _portrait_modes = {}
+var _actions = ActionSkin.new()
+var _info = TurnInfo.new()
+var _intro = null
+var _pending_start = false
+var _lifted = false
+var _last_alpha = {}
 
 
 func start(new_main) -> void:
@@ -51,6 +66,10 @@ func start(new_main) -> void:
 	root.add_child(_hud)
 	root.move_child(_hud, 0)
 	_hud.visible = false
+	_info.name = "GearTurnInfo"
+	_hud.add_child(_info)
+	_info.setup(_hud.get_node("Ticks").get_font("font"))
+	main.connect("game_started", self, "_request_start")
 	process_priority = 100
 	set_enabled(enabled)
 
@@ -61,10 +80,15 @@ func set_enabled(on: bool) -> void:
 	if main == null or on == _applied:
 		return
 	_applied = on
+	if not on:
+		for side in [1,2]:
+			_restore_portrait_mode(side)
+		_pending_start = false
+		_reset_turn_ui()
 	_fade("%Timer", "modulate", on)
 	_fade("%WinLabel", "modulate", on and _ko_enabled())
 	for side in [1, 2]:
-		_fade_side(side, on and not _custom[side])
+		_fade_side(side, on and current_game() != null and not _custom[side])
 	var sign_ = 1 if on else -1
 	for path in MOVED:
 		_shift(main.get_node_or_null(path), MOVED[path] * sign_)
@@ -133,37 +157,73 @@ func current_game():
 
 func popup(side: int, kind: String, text: String = "", tag: String = "") -> void:
 	if _hud.visible:
-		_hud.popup(side, kind, text, tag)
+		_hud.popup(side, kind, text, tag, int(_option("popup_style", 0)))
+
+
+func _update_select():
+	var css = main.get_node_or_null("%CharacterSelect") if is_instance_valid(main) else null
+	if enabled and css != null and css.is_visible_in_tree() and css.searchBar != null and _option("character_select",true):
+		if not is_instance_valid(_select_skin):
+			_select_skin = SelectSkin.new()
+			_select_skin.setup(css)
+		_select_skin.refresh()
+	elif is_instance_valid(_select_skin):
+		_select_skin.clear()
+		_select_skin = null
 
 
 func _process(delta: float) -> void:
+	_update_select()
 	var game = current_game()
 	var ready = enabled and game != null
 	_hud.visible = ready
 	if main != null:
 		_fade("%WinLabel", "modulate", enabled and _ko_enabled())
 	if not ready:
+		_reset_turn_ui()
+		if _game != null and game == null:
+			for side in [1, 2]:
+				_restore_portrait_mode(side)
+				_fade_side(side, false)
+			_game = null
 		_needs_snap = true
 		return
 	# Match start, undo and replay seeks jump: skip the animations.
 	var seeking = get_node("/root/ReplayManager").resimulating
-	if game != _game:
+	var new_match = game != _game
+	if new_match:
+		_actions.clear()
 		_hud.new_match()
+	if not new_match and (game.current_tick < _tick or seeking) and not _needs_snap:
+		for side in [1,2]:
+			_hud.get_node("Popup%d" % side).clear()
 	if game != _game or game.current_tick < _tick or seeking:
 		_needs_snap = true
 		_hud_check = 0
+	_update_intro(game, new_match, seeking or (not new_match and game.current_tick < _tick))
 	_game = game
 	_tick = game.current_tick
-	if _hud_check <= 0:
+	var extras = bool(_option("fighter_controls", true))
+	_set_lift(extras)
+	_actions.refresh(main, int(_option("action_style", 0)), _hud.get_node("Ticks").get_font("font"),
+		bool(_option("di_wheel", true)), extras)
+	var restore = bool(_option("restore_fighter_hud", false))
+	if restore != _restore_fighter_hud or _hud_check <= 0:
+		_restore_fighter_hud = restore
 		_hud_check = 20
 		for side in [1, 2]:
-			var custom = _has_own_hud(side)
-			if custom != _custom[side]:
+			var custom = restore and _has_own_hud(side)
+			if new_match or custom != _custom[side]:
 				_custom[side] = custom
 				_fade_side(side, not custom)
 				_hud.show_side(side, not custom)
 	else:
 		_hud_check -= 1
+	for side in [1, 2]:
+		if not _custom[side]:
+			_sync_portrait(side)
+		else:
+			_restore_portrait_mode(side)
 	# Some fighters slide the vanilla bars off the top for cutscenes. Go with them.
 	var away = clamp(main.get_node("%P1HealthBar").rect_position.y, -100, 0)
 	_hud.rect_position.y = round(away)
@@ -175,7 +235,51 @@ func _process(delta: float) -> void:
 	state.watching = no_buttons and ((replays.playback and not replays.resimulating) or game.game_finished)
 	state.floor_y = min(340.0, main.get_node("%OptionsBarContainer").rect_global_position.y - 2)
 	_hud.show_state(state, _needs_snap, delta)
+	_update_turn_ui()
 	_needs_snap = false
+
+
+func _restore_portrait_mode(side):
+	if _portrait_modes.has(side):
+		var node = main.get_node("%%P%dPortrait" % side)
+		if node.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED:
+			node.stretch_mode = _portrait_modes[side]
+		_portrait_modes.erase(side)
+
+
+# Some fighters hide the game's portrait and draw their own inside the
+# health bar. Reuse the original texture and style without unhiding their node.
+func _sync_portrait(side: int) -> void:
+	var original = main.get_node("%%P%dPortrait" % side)
+	# Stock portraits use up to 128px of padded artwork. Larger custom
+	# portraits such as Yellow's otherwise spill over the meter at native size.
+	var tex = original.texture
+	if tex != null and max(tex.get_width(),tex.get_height()) > 128:
+		if original.stretch_mode == TextureRect.STRETCH_KEEP_CENTERED:
+			_portrait_modes[side] = original.stretch_mode
+			original.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	else:
+		_restore_portrait_mode(side)
+	var missing = not original.visible or original.modulate.a == 0 or original.self_modulate.a == 0
+	var copy = _portraits.get(side)
+	if not missing:
+		if copy != null:
+			copy.visible = false
+		return
+	if copy == null:
+		copy = TextureRect.new()
+		copy.expand = true
+		copy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		copy.rect_size = Vector2(32, 32)
+		copy.rect_position = Vector2(36, 18)
+		copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hud.get_node("P%d" % side).add_child(copy)
+		_portraits[side] = copy
+	copy.visible = true
+	if copy.texture != original.texture:
+		copy.texture = original.texture
+	if copy.material != original.material:
+		copy.material = original.material
 
 
 func _read(game, side: int) -> Dictionary:
@@ -260,3 +364,78 @@ func _ko_enabled() -> bool:
 
 func _combo_style() -> int:
 	return int(_option("combo_style", 1))
+
+
+# Only the real match-start signal arms an intro. Undo rebuilds Game without it.
+func _request_start() -> void:
+	_pending_start = enabled and bool(_option("round_start", true))
+
+
+func _stop_intro() -> void:
+	if is_instance_valid(_intro):
+		_intro.visible = false
+		_intro.queue_free()
+	_intro = null
+
+
+func _update_intro(game, new_match, seeking) -> void:
+	if new_match:
+		_stop_intro()
+	if seeking or game.game_finished or get_node("/root/ReplayManager").playback or get_node("/root/Global").ui_hidden:
+		_pending_start = false
+		_stop_intro()
+		return
+	if _pending_start and new_match:
+		_pending_start = false
+		_intro = RoundStart.new()
+		game.add_child(_intro)
+	if is_instance_valid(_intro) and (not _option("round_start", true) or game.current_tick > 0):
+		_stop_intro()
+
+
+func _set_lift(on: bool) -> void:
+	if on == _lifted:
+		return
+	_lifted = on
+	for side in [1,2]:
+		var row = main.get_node("%%P%dActionButtons" % side)
+		_shift(row.get_node_or_null(WHEELS), Vector2(0, -6 if on else 6))
+
+
+func _reset_turn_ui() -> void:
+	_stop_intro()
+	_actions.clear()
+	_set_lift(false)
+	for path in ["%AdvantageLabel", "%BlockAdvantageLabel"]:
+		_fade(path, "modulate", false)
+	for side in _last_alpha.keys():
+		var row = main.get_node("%%P%dActionButtons" % side)
+		row.get_node("%LastMoveTexture").modulate.a = _last_alpha[side]
+	_last_alpha.clear()
+
+
+func _advantage(path, on):
+	var label = main.get_node(path)
+	var text = label.text.get_slice(":",1).strip_edges()
+	var valid = on and label.is_visible_in_tree() and text.is_valid_integer() and int(text) != 0
+	_fade(path, "modulate", valid)
+	return text if valid else ""
+
+
+func _update_turn_ui() -> void:
+	var banner = bool(_option("advantage", true))
+	_info.show_advantage(_advantage("%AdvantageLabel",banner), _advantage("%BlockAdvantageLabel",banner), _hud._super_y)
+	var plates = bool(_option("last_moves", true))
+	for side in [1,2]:
+		var row = main.get_node("%%P%dActionButtons" % side)
+		var tex = row.get_node("%LastMoveTexture")
+		var use_plate = plates and not _custom[side]
+		if use_plate or is_instance_valid(_intro):
+			if not _last_alpha.has(side):
+				_last_alpha[side] = tex.modulate.a
+			tex.modulate.a = 0
+		elif _last_alpha.has(side):
+			tex.modulate.a = _last_alpha[side]
+			_last_alpha.erase(side)
+		_info.show_move(side,tex,row.get_node("%LastMoveLabel"),row.get_node("%LastMoveData"),
+			use_plate and not is_instance_valid(_intro))

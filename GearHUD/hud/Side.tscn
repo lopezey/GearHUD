@@ -12,6 +12,34 @@ size = Vector2( 234, 10 )
 color = Color( 1, 0.8314, 0.0824, 1 )
 highlight = Color( 1, 0.949, 0.2275, 1 )
 
+[node name="OptionsFrame" type="Polygon2D" parent="."]
+color = Color( 0.14902, 0.18039, 0.21569, 1 )
+polygon = PoolVector2Array( 70, 30, 199, 30, 194, 43, 73, 43 )
+
+[node name="AirPlate" type="Polygon2D" parent="."]
+color = Color( 0.06275, 0.13725, 0.18039, 1 )
+polygon = PoolVector2Array( 72, 31, 131, 31, 126, 43, 72, 43 )
+
+[node name="CancelPlate" type="Polygon2D" parent="."]
+color = Color( 0.16078, 0.13725, 0.1098, 1 )
+polygon = PoolVector2Array( 132, 31, 198, 31, 194, 43, 127, 43 )
+
+[node name="AirEdge" type="Polygon2D" parent="."]
+color = Color( 0.09412, 0.38824, 0.59216, 1 )
+polygon = PoolVector2Array( 72, 42, 126, 42, 125, 44, 75, 44 )
+
+[node name="AirAccent" type="Polygon2D" parent="."]
+color = Color( 0.39216, 0.86275, 1.0, 1 )
+polygon = PoolVector2Array( 72, 42, 126, 42, 125, 43, 73, 43 )
+
+[node name="CancelEdge" type="Polygon2D" parent="."]
+color = Color( 0.66667, 0.32549, 0.09804, 1 )
+polygon = PoolVector2Array( 127, 42, 195, 42, 194, 44, 126, 44 )
+
+[node name="CancelAccent" type="Polygon2D" parent="."]
+color = Color( 1.0, 0.83137, 0.08235, 1 )
+polygon = PoolVector2Array( 127, 42, 195, 42, 194, 43, 126, 43 )
+
 [node name="PortraitThorn1" type="Polygon2D" parent="."]
 color = Color( 0.2235, 0.2627, 0.302, 1 )
 polygon = PoolVector2Array( 40, 20, 24, 2, 34, 8, 38, 0, 47, 14 )
@@ -45,9 +73,9 @@ from_left = true
 position = Vector2( 74, 264 )
 script = ExtResource( 1 )
 size = Vector2( 170, 8 )
+from_left = true
 color = Color( 0.8314, 0.251, 0.7137, 1 )
 highlight = Color( 1, 0.4784, 0.5059, 1 )
 
 [node name="Icons" type="Node2D" parent="."]
-position = Vector2( 291, 45 )
 script = ExtResource( 2 )
