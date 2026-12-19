@@ -46,8 +46,8 @@ func setup(css,skin):
 	css.move_child(self,panel.get_index())
 	_original = scroll.scroll_vertical
 	toggle = Button.new()
-	toggle.rect_position = Vector2(410,306) if drawer else Vector2(222,3)
-	toggle.rect_size = Vector2(88,16) if drawer else Vector2(190,16)
+	toggle.rect_position = Vector2(222,3)
+	toggle.rect_size = Vector2(190,16)
 	toggle.self_modulate.a = 0
 	toggle.hint_tooltip = "Expand match rules" if compact else "Collapse match rules"
 	add_child(toggle)
@@ -85,9 +85,6 @@ func setup(css,skin):
 func _toggle():
 	compact = not compact
 	toggle.hint_tooltip = "Expand match rules" if compact else "Collapse match rules"
-	if drawer:
-		toggle.rect_position = Vector2(410,306) if compact else Vector2(222,3)
-		toggle.rect_size = Vector2(88,16) if compact else Vector2(190,16)
 	_last_draw_sig = []
 
 func refresh(skin):
@@ -142,16 +139,14 @@ func _draw():
 func captions(skin):
 	if not visible:
 		return
-	if drawer and compact:
-		var hot = toggle.is_hovered() or toggle.has_focus()
-		skin._bar(410,306,86,15,4,Color("ff8844") if hot else Color("c45424"))
-		skin._bar(411,307,84,13,4,Color("2e1b14") if hot else Color("1c1512"))
-		skin._text("MATCH RULES",455,313,82,Color.white if hot else Color("ffd415"))
+	if drawer and not compact:
 		return
 	skin._bar(219,3,192,16,6,RED)
 	skin._bar(392,3,19,16,6,Color("801127") if not toggle.is_hovered() else Color("fe797f"))
 	skin._text("MATCH RULES",315,11)
 	skin._text("+" if compact else "-",404,11)
+	if drawer:
+		return
 	if not compact:
 		for row in rows.get_children():
 			if not row.visible or row.get_child_count()<2 or not (row.get_child(1) is SpinBox):

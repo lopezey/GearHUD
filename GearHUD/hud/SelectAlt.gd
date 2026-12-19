@@ -128,30 +128,32 @@ func _build_ggxx() -> void:
 
 func _build_xrd() -> void:
 	var cx = 320.0
-	var cy = 176.0
-	var hr = 21.0
+	var cy = 180.0
+	var hr = 20.0
 	# Hide main menu's stray blue ring behind the upper honeycomb
 	_bg_polys.append([PoolVector2Array([Vector2(244, 21), Vector2(396, 21), Vector2(396, 170), Vector2(244, 170)]), INK])
-	# 5-row honeycomb: 5 + 6 + 4 (+ center RANDOM) + 6 + 3 = 24 character hexes
+	# 7-row honeycomb: 3 + 5 + 6 + 4 (+ center RANDOM) + 6 + 5 + 3 = 32 character hexes
 	var rows = [
+		[-1.0, 0.0, 1.0],
 		[-2.0, -1.0, 0.0, 1.0, 2.0],
 		[-2.5, -1.5, -0.5, 0.5, 1.5, 2.5],
 		[-2.0, -1.0, 1.0, 2.0],
 		[-2.5, -1.5, -0.5, 0.5, 1.5, 2.5],
+		[-2.0, -1.0, 0.0, 1.0, 2.0],
 		[-1.0, 0.0, 1.0],
 	]
 	for r_idx in range(rows.size()):
-		var y = cy + (r_idx - 2) * 32.0
+		var y = cy + (r_idx - 3) * 31.0
 		for col in rows[r_idx]:
-			var x = cx + col * 39.0
+			var x = cx + col * 37.0
 			_bg_polys.append([_hex(x, y, hr + 3.0), Color("161216")])
 			slots.append({
 				"pos": Vector2(x, y),
 				"outer": _hex(x, y, hr),
 				"inner": _hex(x, y, hr - 2.5),
 				"tag": Vector2(x, y - hr + 2),
-				"icon": 20.0,
-				"hit": Vector2(30, 30),
+				"icon": 19.0,
+				"hit": Vector2(28, 28),
 			})
 	_core_outer = _hex(cx, cy, hr + 2.0)
 	_core_inner = _hex(cx, cy, hr - 2.0)
@@ -189,20 +191,16 @@ func _draw_xl(skin, text: String, cx: float, cy: float, shadow: Color, max_w: fl
 
 
 func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
-	# Top header bar
+	# Top header bar (center hosts the MATCH RULES drawer button)
 	if style == 1:
 		skin._bar(0, 0, 640, 22, 0, Color("141010"))
 		skin._bar(0, 21, 640, 2, 0, BRONZE)
 		skin._text("CHALLENGER", 104, 11, 140, Color("ff7a38"))
-		skin._bar(212, 3, 216, 16, 4, Color("241816"))
-		skin._text("GUILTY GEAR XX  //  HUSTLE", 320, 11, 206, GOLD)
 		skin._text("VERSUS MODE", 536, 11, 140, Color("ff7a38"))
 	else:
-		skin._bar(0, 0, 640, 20, 0, Color("160e10"))
-		skin._bar(0, 19, 640, 2, 0, AMBER)
+		skin._bar(0, 0, 640, 21, 0, Color("160e10"))
+		skin._bar(0, 20, 640, 2, 0, AMBER)
 		skin._text("VERSUS MODE", 96, 10, 140, AMBER)
-		skin._bar(222, 2, 196, 15, 5, Color("241814"))
-		skin._text("GUILTY GEAR XRD  //  REV 2", 320, 10, 188, GOLD)
 		skin._text("SELECT YOUR FIGHTER", 540, 10, 150, AMBER)
 
 	# Precomputed wheel or honeycomb backdrop
@@ -273,8 +271,8 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 	else:
 		skin.draw_colored_polygon(_core_outer, GOLD if rnd_hot else RED)
 		skin.draw_colored_polygon(_core_inner, RED if rnd_hot else Color("3a1218"))
-		skin._text("?", 320, 174, 24, Color.white, true, true)
-		skin._text("RND", 320, 187, 30, GOLD)
+		skin._text("?", 320, 178, 24, Color.white, true, true)
+		skin._text("RND", 320, 191, 30, GOLD)
 
 	# Side fighter names, wordmarks, CLICK TO CHANGE, and STYLES / ?
 	for i in [0, 1]:

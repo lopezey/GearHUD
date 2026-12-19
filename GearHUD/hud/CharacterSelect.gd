@@ -182,7 +182,7 @@ func setup(owner_css, sel_style = 0):
 		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,290,148,60,60,""],
 			[css.go_button,264,332,112,25,"GO"]]
 	elif style == 2:
-		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,298,154,44,44,""],
+		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,298,158,44,44,""],
 			[css.go_button,264,332,112,25,"GO"]]
 	else:
 		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,147,338,81,16,"RANDOM"],
@@ -340,6 +340,14 @@ func _side(i):
 	for menu in [d.style_menu, d.random_menu]:
 		if menu.visible:
 			_apply_value(menu, "theme", _popup_themes[i])
+			var mgp = menu.rect_global_position
+			var ms = menu.rect_size
+			var max_x = max(4.0, 636.0 - ms.x)
+			var nx = clamp(mgp.x, 4.0, max_x)
+			var ny = min(mgp.y, 310.0 - ms.y) if style > 0 else mgp.y
+			ny = clamp(ny, 24.0, max(24.0, 334.0 - ms.y))
+			if abs(nx - mgp.x) > 0.5 or abs(ny - mgp.y) > 0.5:
+				menu.rect_global_position = Vector2(round(nx), round(ny))
 			var items = menu.get_child(0).get_child(0) if menu.get_child_count() > 0 and menu.get_child(0).get_child_count() > 0 else null
 			if items != null:
 				var accent = side_tint(i)
@@ -386,7 +394,8 @@ func _roster():
 	if _last_search != search.line_edit.text:
 		page = 0
 		_last_search = search.line_edit.text
-	pages = max(1,int(ceil(entries.size()/float(COUNT))))
+	var per_page = _alt.slots.size() if (style > 0 and _alt != null) else COUNT
+	pages = max(1,int(ceil(entries.size()/float(per_page))))
 	page = min(page,pages-1)
 	_arrows[0].disabled = page == 0
 	_arrows[1].disabled = page+1 == pages
