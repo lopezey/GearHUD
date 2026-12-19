@@ -177,7 +177,7 @@ func _get_slider_theme(style: int) -> Theme:
 func _prep_pads(node) -> void:
 	if not node is Control:
 		return
-	if node.has_method("try_hide_sections") and node.has_node("PanelContainer/Buttons") and node.has_node("Label"):
+	if node.has_node("PanelContainer/Buttons") and node.has_node("Label"):
 		var panel = node.get_node("PanelContainer")
 		var pid = panel.get_instance_id()
 		if not _pad_layout.has(pid):
@@ -220,7 +220,7 @@ func _extra(node, style, font) -> void:
 	if node.has_node("PlotPanel") and node.has_node("PlotPanelNub") and node.has_node("Label"):
 		_face(node, null, Face.DIAL, font, false).show_dial(node, true, style)
 		return
-	if node.has_method("try_hide_sections") and node.has_node("PanelContainer/Buttons") and node.has_node("Label"):
+	if node.has_node("PanelContainer/Buttons") and node.has_node("Label"):
 		var panel = node.get_node("PanelContainer")
 		var label = node.get_node("Label")
 		if label is Label and panel.rect_size.y >= 12:
