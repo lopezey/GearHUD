@@ -31,4 +31,4 @@ func _unhandled_key_input(event: InputEventKey) -> void:
 		var mo = _main.get_node_or_null("ModOptions")
 		if mo != null and mo.get("menu") != null and mo.menu.menus.has("GearHUD"):
 			var vals = mo.menu.menus["GearHUD"].current_values
-			vals["action_style"] = 1 if int(vals.get("action_style", 0)) == 0 else 0
+			vals["action_style"] = (int(vals.get("action_style", 0)) + 1) % 3

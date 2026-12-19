@@ -256,10 +256,15 @@ func _process(delta: float) -> void:
 	_update_intro(game, new_match, seeking or (not new_match and game.current_tick < _tick))
 	_game = game
 	_tick = game.current_tick
+	var astyle = int(_option("action_style", 0))
 	var extras = bool(_option("fighter_controls", true))
-	_set_lift(extras)
-	_actions.refresh(main, int(_option("action_style", 0)), _hud.get_node("Ticks").get_font("font"),
-		bool(_option("di_wheel", true)), extras)
+	if astyle == 2:
+		_set_lift(false)
+		_actions.clear()
+	else:
+		_set_lift(extras)
+		_actions.refresh(main, astyle, _hud.get_node("Ticks").get_font("font"),
+			bool(_option("di_wheel", true)), extras)
 	var restore = bool(_option("restore_fighter_hud", false))
 	if restore != _restore_fighter_hud or _hud_check <= 0:
 		_restore_fighter_hud = restore
