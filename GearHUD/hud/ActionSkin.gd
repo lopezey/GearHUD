@@ -3,7 +3,7 @@ extends Reference
 const Face = preload("res://GearHUD/hud/ActionFace.gd")
 var _faces = {}
 var _slider_themes = {}
-var _pad_flags = {}
+var _pad_layout = {}
 var _slider_theme = null
 var _generation = 0
 var _plain_font
@@ -60,9 +60,9 @@ func refresh(main, style: int, font: Font, di_on: bool, extras: bool) -> void:
 	for id in _slider_themes.keys():
 		if not is_instance_valid(_slider_themes[id][0]):
 			_slider_themes.erase(id)
-	for id in _pad_flags.keys():
-		if not is_instance_valid(_pad_flags[id][0]):
-			_pad_flags.erase(id)
+	for id in _pad_layout.keys():
+		if not is_instance_valid(_pad_layout[id][0]):
+			_pad_layout.erase(id)
 
 
 func _face(host, original, kind, font, sibling = false):
@@ -108,11 +108,12 @@ func clear() -> void:
 		if is_instance_valid(entry[0]):
 			entry[0].theme = entry[1]
 	_slider_themes.clear()
-	for id in _pad_flags:
-		var entry = _pad_flags[id]
+	for id in _pad_layout:
+		var entry = _pad_layout[id]
 		if is_instance_valid(entry[0]):
 			entry[0].size_flags_horizontal = entry[1]
-	_pad_flags.clear()
+			entry[0].rect_min_size = entry[2]
+	_pad_layout.clear()
 
 
 func _get_slider_theme() -> Theme:
@@ -192,8 +193,10 @@ func _extra(node, style, font) -> void:
 		var label = node.get_node("Label")
 		if label is Label and panel.rect_size.y >= 12:
 			var pid = panel.get_instance_id()
-			if not _pad_flags.has(pid):
-				_pad_flags[pid] = [panel, panel.size_flags_horizontal]
+			if not _pad_layout.has(pid):
+				_pad_layout[pid] = [panel, panel.size_flags_horizontal, panel.rect_min_size]
+			if panel.rect_min_size.x < 50.0:
+				panel.rect_min_size = Vector2(50.0, panel.rect_min_size.y)
 			if panel.size_flags_horizontal != Control.SIZE_SHRINK_CENTER:
 				panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			_face(label,label,Face.HEADER,font).show_header(style,label.text,false,label)
