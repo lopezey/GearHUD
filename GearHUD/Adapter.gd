@@ -46,6 +46,10 @@ var _game = null
 var _tick = -1
 var _last_move = {}
 var _mod_options = null
+var _opt_page = null
+var _replays = null
+var _global = null
+var _nodes = {}
 var _hud_check = 0
 var _restore_fighter_hud = false
 var _portraits = {}
@@ -54,6 +58,8 @@ var _actions = ActionSkin.new()
 var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
+var _intro_hold = false
+var _intro_for = null
 var _pending_start = false
 var _lifted = false
 var _last_alpha = {}
@@ -61,6 +67,27 @@ var _last_alpha = {}
 
 func start(new_main) -> void:
 	main = new_main
+	_replays = get_node("/root/ReplayManager")
+	_global = get_node("/root/Global")
+	_opt_page = null
+	_nodes = {
+		"hp1": main.get_node("%P1HealthBar"),
+		"opt_bar": main.get_node("%OptionsBarContainer"),
+		"adv": main.get_node("%AdvantageLabel"),
+		"badv": main.get_node("%BlockAdvantageLabel"),
+		"u1": main.get_node("%P1Username"),
+		"u2": main.get_node("%P2Username"),
+		"b1": main.get_node("%P1ActionButtons"),
+		"b2": main.get_node("%P2ActionButtons"),
+		"p1": main.get_node("%P1Portrait"),
+		"p2": main.get_node("%P2Portrait"),
+	}
+	for side in [1, 2]:
+		var row = _nodes["b%d" % side]
+		_nodes["lm_tex%d" % side] = row.get_node_or_null("%LastMoveTexture")
+		_nodes["lm_lbl%d" % side] = row.get_node_or_null("%LastMoveLabel")
+		_nodes["lm_dat%d" % side] = row.get_node_or_null("%LastMoveData")
+		_nodes["brow%d" % side] = row.get_node_or_null("%BottomRow")
 	_hud_layer = main.get_node("%HudLayer")
 	_hud = HUD.instance()
 	# First child of the vanilla HUD root: drawn under the portraits, hidden by F1.
@@ -168,9 +195,14 @@ func popup(side: int, kind: String, text: String = "", tag: String = "") -> void
 func _update_select():
 	var css = main.get_node_or_null("%CharacterSelect") if is_instance_valid(main) else null
 	if enabled and css != null and css.is_visible_in_tree() and css.searchBar != null and _option("character_select",true):
+		var style = int(_option("character_select_style", 0))
 		if not is_instance_valid(_select_skin):
 			_select_skin = SelectSkin.new()
-			_select_skin.setup(css)
+			_select_skin.setup(css, style)
+		elif _select_skin.style != style:
+			_select_skin.clear()
+			_select_skin = SelectSkin.new()
+			_select_skin.setup(css, style)
 		_select_skin.refresh()
 	elif is_instance_valid(_select_skin):
 		_select_skin.clear()
@@ -194,7 +226,7 @@ func _process(delta: float) -> void:
 		_needs_snap = true
 		return
 	# Match start, undo and replay seeks jump: skip the animations.
-	var seeking = get_node("/root/ReplayManager").resimulating
+	var seeking = _replays.resimulating
 	var new_match = game != _game
 	if new_match:
 		_actions.clear()
@@ -230,15 +262,14 @@ func _process(delta: float) -> void:
 		else:
 			_restore_portrait_mode(side)
 	# Some fighters slide the vanilla bars off the top for cutscenes. Go with them.
-	var away = clamp(main.get_node("%P1HealthBar").rect_position.y, -100, 0)
+	var away = clamp(_nodes["hp1"].rect_position.y, -100, 0)
 	_hud.rect_position.y = round(away)
 	_hud.modulate.a = clamp(1.0 + away / 80.0, 0.0, 1.0)
 	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), 1: _read(game, 1), 2: _read(game, 2)}
 	# Watching a replay, or the match is over: no action buttons to sit on.
-	var replays = get_node("/root/ReplayManager")
 	var no_buttons = state[1].panel_top < 0 and state[2].panel_top < 0
-	state.watching = no_buttons and ((replays.playback and not replays.resimulating) or game.game_finished)
-	state.floor_y = min(340.0, main.get_node("%OptionsBarContainer").rect_global_position.y - 2)
+	state.watching = no_buttons and ((_replays.playback and not _replays.resimulating) or game.game_finished)
+	state.floor_y = min(340.0, _nodes["opt_bar"].rect_global_position.y - 2)
 	_hud.show_state(state, _needs_snap, delta)
 	_update_turn_ui()
 	_needs_snap = false
@@ -255,7 +286,7 @@ func _restore_portrait_mode(side):
 # Some fighters hide the game's portrait and draw their own inside the
 # health bar. Reuse the original texture and style without unhiding their node.
 func _sync_portrait(side: int) -> void:
-	var original = main.get_node("%%P%dPortrait" % side)
+	var original = _nodes["p%d" % side]
 	# Stock portraits use up to 128px of padded artwork. Larger custom
 	# portraits such as Yellow's otherwise spill over the meter at native size.
 	var tex = original.texture
@@ -291,13 +322,13 @@ func _read(game, side: int) -> Dictionary:
 	var f = game.get_player(side)
 	var full = float(max(1, _get(f, "MAX_HEALTH", 1)))
 	var hp = max(f.get_visual_hp(), 0) / full
-	var name_label = main.get_node("%%P%dUsername" % side)
-	var buttons = main.get_node("%%P%dActionButtons" % side)
+	var name_label = _nodes["u%d" % side]
+	var buttons = _nodes["b%d" % side]
 	var panel_top = -1.0
 	if buttons.is_visible_in_tree():
-		var row = buttons.get_node_or_null("%BottomRow")
+		var row = _nodes["brow%d" % side]
 		panel_top = (row if row != null else buttons).rect_global_position.y
-		var last = buttons.get_node_or_null("%LastMoveTexture")
+		var last = _nodes["lm_tex%d" % side]
 		if last != null:
 			last.rect_global_position.y = LAST_MOVE_Y
 	var predicted = -1.0
@@ -311,7 +342,7 @@ func _read(game, side: int) -> Dictionary:
 		"trail": max(hp, _get(f, "trail_hp", 0) / full),
 		"predicted": predicted,
 		"armor": 1 if f.has_armor() else (2 if f.has_projectile_armor() else 0),
-		"hp_text": "%d / %d" % [f.hp * 10, full * 10] if get_node("/root/Global").show_health_count else "",
+		"hp_text": "%d / %d" % [f.hp * 10, full * 10] if _global.show_health_count else "",
 		"burst": _get(f, "burst_meter", 0) / float(max(1, _get(f, "MAX_BURST_METER", 1))),
 		"burst_ready": _get(f, "bursts_available", 0) > 0,
 		"burst_enabled": _get(f, "burst_enabled", true),
@@ -353,14 +384,16 @@ func _character_name(game, side: int, fallback: String) -> String:
 
 
 func _option(key: String, default):
-	if not is_instance_valid(_mod_options):
-		_mod_options = get_node_or_null("/root/Main/ModOptions")
-	if _mod_options == null or _mod_options.menu == null:
-		return default
-	var menus = _mod_options.menu.menus
-	if not menus.has("GearHUD"):
-		return default
-	return menus["GearHUD"].current_values.get(key, default)
+	if not is_instance_valid(_opt_page):
+		if not is_instance_valid(_mod_options):
+			_mod_options = get_node_or_null("/root/Main/ModOptions")
+		if _mod_options == null or _mod_options.menu == null:
+			return default
+		var menus = _mod_options.menu.menus
+		if not menus.has("GearHUD"):
+			return default
+		_opt_page = menus["GearHUD"]
+	return _opt_page.current_values.get(key, default)
 
 
 func _ko_enabled() -> bool:
@@ -376,7 +409,16 @@ func _request_start() -> void:
 	_pending_start = enabled and bool(_option("round_start", true))
 
 
+func _release_intro_hold() -> void:
+	if _intro_hold:
+		_intro_hold = false
+		var glob = get_node_or_null("/root/Global")
+		if glob != null:
+			glob.frame_advance = false
+
+
 func _stop_intro() -> void:
+	_release_intro_hold()
 	if is_instance_valid(_intro):
 		_intro.visible = false
 		_intro.queue_free()
@@ -386,18 +428,25 @@ func _stop_intro() -> void:
 func _update_intro(game, new_match, seeking) -> void:
 	if new_match:
 		_stop_intro()
-	var replays = get_node("/root/ReplayManager")
-	if seeking or game.game_finished or get_node("/root/Global").ui_hidden:
+	if seeking or game.game_finished or _global.ui_hidden:
 		_pending_start = false
 		_stop_intro()
 		return
-	var start_at_zero = new_match and game.current_tick <= 2 and bool(_option("round_start", true))
-	if (_pending_start or start_at_zero) and new_match and bool(_option("round_start", true)):
+	var replay_start = _replays.playback and game.current_tick <= 2 and _intro_for != game
+	if (_pending_start or replay_start) and bool(_option("round_start", true)) and _intro_for != game:
 		_pending_start = false
+		_intro_for = game
 		_intro = RoundStart.new()
 		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
 		_hud.add_child(_intro)
-	if is_instance_valid(_intro) and (not _option("round_start", true) or (not replays.playback and game.current_tick > 2)):
+	if is_instance_valid(_intro) and _replays.playback and not _replays.resimulating:
+		if not _intro_hold and not _global.frame_advance:
+			_intro_hold = true
+		if _intro_hold:
+			_global.frame_advance = true
+	elif _intro_hold:
+		_release_intro_hold()
+	if is_instance_valid(_intro) and (not _option("round_start", true) or (not _replays.playback and game.current_tick > 2)):
 		_stop_intro()
 
 
@@ -435,8 +484,7 @@ func _update_turn_ui() -> void:
 	_info.show_advantage(_advantage("%AdvantageLabel",banner), _advantage("%BlockAdvantageLabel",banner), _hud._super_y)
 	var plates = bool(_option("last_moves", true))
 	for side in [1,2]:
-		var row = main.get_node("%%P%dActionButtons" % side)
-		var tex = row.get_node("%LastMoveTexture")
+		var tex = _nodes["lm_tex%d" % side]
 		var use_plate = plates and not _custom[side]
 		if use_plate or is_instance_valid(_intro):
 			if not _last_alpha.has(side):
@@ -445,5 +493,5 @@ func _update_turn_ui() -> void:
 		elif _last_alpha.has(side):
 			tex.modulate.a = _last_alpha[side]
 			_last_alpha.erase(side)
-		_info.show_move(side,tex,row.get_node("%LastMoveLabel"),row.get_node("%LastMoveData"),
+		_info.show_move(side,tex,_nodes["lm_lbl%d" % side],_nodes["lm_dat%d" % side],
 			use_plate and not is_instance_valid(_intro))

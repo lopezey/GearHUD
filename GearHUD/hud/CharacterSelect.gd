@@ -2,6 +2,7 @@ extends Node2D
 # Paint over the game's own buttons. The loader, search, network availability,
 # styles and selection callbacks still belong to CharacterSelect.
 const BG = preload("res://GearHUD/hud/SelectBanner.gdshader")
+const Alt = preload("res://GearHUD/hud/SelectAlt.gd")
 const INK = Color("0b0c10")
 const BONE = Color("f4f1e8")
 const RED = Color("c4182a")
@@ -31,6 +32,8 @@ const WIDTHS = [42,78,48,63]
 var _last_search = ""
 var _other = false
 var _rules = preload("res://GearHUD/hud/MatchRules.gd").new()
+var style = 0
+var _alt = null
 var _sides = []
 var _layout = []
 var _popup_themes = []
@@ -113,19 +116,26 @@ func _place(n, x, y, w, h):
 	if n.rect_global_position != pos:
 		n.rect_global_position = pos
 
-func setup(owner_css):
+func setup(owner_css, sel_style = 0):
+	style = sel_style
 	css = owner_css
 	art = css.get_node("SelectionArt")
 	search = css.searchBar
 	_other = css.has_method("_cc_build") and css.has_method("_visible_pick_name") and css.has_method("_cc_display_name")
 	name = "GearSelect"
 	css.add_child(self)
-	css.move_child(self, css.scroll_container.get_index()+1)
+	if style > 0:
+		css.move_child(self, css.game_settings_panel_container.get_index())
+	else:
+		css.move_child(self, css.scroll_container.get_index()+1)
 	_small = preload("res://ui/default_font.tres")
 	_large = _font(18)
 	_banner_small = _font(9, 0)
 	_banner_large = _font(18, 0)
 	_popup_themes = [_popup_theme(P1_COLOR, P1_WING), _popup_theme(P2_COLOR, P2_WING), _popup_theme(RED, Color("380f18"))]
+	if style > 0:
+		_alt = Alt.new()
+		_alt.setup(self, style)
 	for i in [0,1]:
 		var display = css.get_node("%%P%dDisplay" % (i+1))
 		_apply_value(display.style_menu, "theme", _popup_themes[i])
@@ -135,15 +145,15 @@ func setup(owner_css):
 		var bg = offset.get_node("BackgroundPivot/Control/Background"+s)
 		var mat = ShaderMaterial.new()
 		mat.shader = BG
-		var center = Vector2(36 if i == 0 else -36,-94)
+		var center = Vector2(22 if i == 0 else -22, -12) if style > 0 else Vector2(36 if i == 0 else -36,-94)
 		var local = offset.get_global_transform().xform(center)
 		mat.set_shader_param("center", bg.get_global_transform().affine_inverse().xform(local))
 		mat.set_shader_param("panel", bg.rect_size)
-		_sides.append([display, offset.get_node("Character"+s), bg, mat, center])
+		_sides.append([display, offset.get_node("Character"+s), bg, mat, center, bg.get_parent().get_node("ColorRectEdge"), display.get_node("%PlayerLabel"), display.get_node("%CharacterLabel"), display.get_node("%CharacterPortrait")])
 		var b = Button.new()
 		add_child(b)
-		b.rect_position = Vector2(243 if i==0 else 371,194)
-		b.rect_size = Vector2(24,16)
+		b.rect_position = Vector2(158 if i==0 else 212, 306) if style > 0 else Vector2(243 if i==0 else 371,194)
+		b.rect_size = Vector2(22,16) if style > 0 else Vector2(24,16)
 		b.self_modulate.a = 0
 		b.connect("pressed",self,"_step",[-1 if i==0 else 1])
 		_arrows.append(b)
@@ -151,23 +161,32 @@ func setup(owner_css):
 			_save(css._marks[i+1],"rect_position")
 			_fade(css._hints[i+1])
 	if _other:
-		var x = 135
+		var x = 198 if style > 0 else 135
+		var tws = [40,74,46,60] if style > 0 else WIDTHS
 		for j in range(4):
 			var tab = Button.new()
-			tab.rect_position = Vector2(x+2,195)
-			tab.rect_size = Vector2(WIDTHS[j]+2,18)
+			tab.rect_position = Vector2(x, 25) if style > 0 else Vector2(x+2,195)
+			tab.rect_size = Vector2(tws[j]+2, 14 if style > 0 else 18)
 			tab.self_modulate.a = 0
 			tab.connect("pressed",self,"_filter_pick",[j])
 			add_child(tab)
 			_tabs.append(tab)
-			x += WIDTHS[j]+3
-		_arrows[0].rect_position = Vector2(395,196)
-		_arrows[1].rect_position = Vector2(479,196)
+			x += tws[j] + (4 if style > 0 else 3)
+		if style == 0:
+			_arrows[0].rect_position = Vector2(395,196)
+			_arrows[1].rect_position = Vector2(479,196)
 	_fade(css.selecting_label)
 	_apply_value(css.scroll_container,"follow_focus",false)
 	_apply_value(css.scroll_container,"modulate",Color(1,1,1,0))
-	_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,147,338,81,16,"RANDOM"],
-		[css.go_button,264,332,112,25,"GO"]]
+	if style == 1:
+		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,290,148,60,60,""],
+			[css.go_button,264,332,112,25,"GO"]]
+	elif style == 2:
+		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,298,154,44,44,""],
+			[css.go_button,264,332,112,25,"GO"]]
+	else:
+		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,147,338,81,16,"RANDOM"],
+			[css.go_button,264,332,112,25,"GO"]]
 	for entry in _layout:
 		_fade(entry[0])
 	_fade(search.options_button)
@@ -240,7 +259,10 @@ func _step(direction):
 
 func _input(event):
 	if event is InputEventMouseButton and event.pressed and is_visible_in_tree():
-		if not Rect2(12,217,616,112).has_point(to_local(event.position)):
+		var hit_rect = Rect2(140,40,360,285) if style > 0 else Rect2(12,217,616,112)
+		if not hit_rect.has_point(to_local(event.position)):
+			return
+		if style > 0 and not _rules.compact:
 			return
 		if search.options_panel.visible or css.get_node("%TextureCapDim").visible:
 			return
@@ -258,7 +280,7 @@ func _input(event):
 func _region(tex):
 	if not _bounds.has(tex):
 		var r = Rect2(Vector2.ZERO,tex.get_size())
-		if not (tex is AnimatedTexture) and not (tex is ViewportTexture) and max(r.size.x,r.size.y) <= 2048:
+		if not (tex is AnimatedTexture) and not (tex is ViewportTexture) and max(r.size.x,r.size.y) <= 1024:
 			var im = tex.get_data()
 			if im != null and im.get_width() > 0:
 				if im.is_compressed():
@@ -275,38 +297,44 @@ func _side(i):
 	var d = data[0]
 	var banner = data[1]
 	var bg = data[2]
-	# Keep the game's animated offset; tint default wings to Strive crimson (P1) / navy-blue (P2).
+	# Keep the game's animated offset; tint default wings to YOMI P1 lavender / P2 coral-pink.
 	if bg.texture == art.default_background:
 		_apply_value(bg,"stretch_mode",TextureRect.STRETCH_SCALE)
 		_apply_value(bg,"material",data[3])
 		_apply_value(bg,"modulate",P1_WING if i == 0 else P2_WING)
-		_apply_value(bg.get_parent().get_node("ColorRectEdge"),"color",P1_COLOR if i == 0 else P2_COLOR)
+		_apply_value(data[5],"color",P1_COLOR if i == 0 else P2_COLOR)
 	elif _saved.has(bg):
 		bg.material = _saved[bg]["material"]
 		bg.stretch_mode = _saved[bg]["stretch_mode"]
 	if banner.texture != null:
 		var size = banner.texture.get_size()
 		var r = _region(banner.texture)
-		var scale_by = min(160.0/max(1,r.size.y),198.0/max(1,r.size.x))
+		var max_h = 178.0 if style > 0 else 160.0
+		var max_w = 164.0 if style > 0 else 198.0
+		var scale_by = min(max_h/max(1,r.size.y),max_w/max(1,r.size.x))
 		var mid = r.position + r.size/2
 		if banner.flip_h:
 			mid.x = size.x-mid.x
 		_save(banner,"rect_position")
 		_apply_value(banner,"rect_size",size)
 		_apply_value(banner,"rect_scale",Vector2.ONE*scale_by)
-		banner.rect_position = (data[4]-mid*scale_by).round()
-	_fade(d.get_node("%PlayerLabel"))
-	var label = d.get_node("%CharacterLabel")
+		var target_pos = data[4]
+		banner.rect_position = (target_pos-mid*scale_by).round()
+	_fade(data[6])
+	var label = data[7]
 	if label.align != Label.ALIGN_LEFT:
 		_fade(label)
 	elif _saved.has(label):
 		label.self_modulate = _saved[label]["self_modulate"]
-	var portrait = d.get_node("%CharacterPortrait")
-	_place(portrait,74 if i==0 else 502,54,64,64)
-	var x = 19 if i==0 else (531 if _other else 485)
-	_place(d.style_buttons,x,199,92,16)
-	_place(d.style_menu_button,x,199,66,16)
-	_place(d.random_menu_button,x+71,199,19,16)
+	var portrait = data[8]
+	_place(portrait,56 if i==0 else 520,148,64,64) if style > 0 else _place(portrait,74 if i==0 else 502,54,64,64)
+	var sx = (14 if i==0 else 542) if style > 0 else (19 if i==0 else (531 if _other else 485))
+	var sy = 314 if style > 0 else 199
+	var sw = 58 if style > 0 else 66
+	var rx = sx + (62 if style > 0 else 71)
+	_place(d.style_buttons,sx,sy,92,16)
+	_place(d.style_menu_button,sx,sy,sw,16)
+	_place(d.random_menu_button,rx,sy,19,16)
 	_fade(d.style_menu_button)
 	_fade(d.random_menu_button)
 	for menu in [d.style_menu, d.random_menu]:
@@ -363,6 +391,9 @@ func _roster():
 	_arrows[0].disabled = page == 0
 	_arrows[1].disabled = page+1 == pages
 	cards.clear()
+	if style > 0 and _alt != null:
+		_alt.place_roster(self, entries)
+		return
 	var total = min(COUNT,entries.size()-page*COUNT)
 	for idx in range(entries.size()):
 		var b = entries[idx]
@@ -434,6 +465,23 @@ func _button(b,x,y,w,t):
 		_bar(x+1,y+1,w-2,14,5,Color("14161e"))
 		_text(t,x+w/2+2,y+8,w-2,side_tint(css.current_player-1) if hot else BONE)
 
+func _draw_codex_prompt(prompt,x,y):
+	var opt_btn = prompt.get_node_or_null("OptionsButton")
+	var play_btn = prompt.get_node_or_null("PlayButton")
+	var active_col = side_tint(css.current_player-1)
+	var active_wing = P1_WING if css.current_player == 1 else P2_WING
+	_bar(x-29,y,56,34,3,active_col)
+	_bar(x-28,y+1,54,32,3,INK)
+	var opt_dis = opt_btn != null and opt_btn.disabled
+	var opt_hot = opt_btn != null and not opt_dis and (opt_btn.is_hovered() or opt_btn.has_focus())
+	_bar(x-27,y+2,52,14,2,active_col if opt_hot else (Color("282b34") if opt_dis else Color("414552")))
+	_bar(x-26,y+3,50,12,2,active_wing if opt_hot else Color("14161e"))
+	_text("OPTIONS",x,y+9,48,Color("6e7280") if opt_dis else (Color.white if opt_hot else ICE))
+	var play_hot = play_btn != null and (play_btn.is_hovered() or play_btn.has_focus())
+	_bar(x-27,y+18,52,14,2,Color("5eff8f") if play_hot else Color("28c85a"))
+	_bar(x-26,y+19,50,12,2,Color("1c4a2b") if play_hot else Color("102418"))
+	_text("PLAY!",x,y+25,48,Color.white if play_hot else Color("5eff8f"))
+
 func _card(b,x,y,picks):
 	var tag = ""
 	for i in [0,1]:
@@ -463,21 +511,7 @@ func _card(b,x,y,picks):
 	_text(b.text,x,y+29,53,Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE))
 	var prompt = b.get_node_or_null("CharSelectOptionsPrompt")
 	if prompt != null and prompt.visible:
-		var opt_btn = prompt.get_node_or_null("OptionsButton")
-		var play_btn = prompt.get_node_or_null("PlayButton")
-		var active_col = side_tint(css.current_player-1)
-		var active_wing = P1_WING if css.current_player == 1 else P2_WING
-		_bar(x-29,y,56,34,3,active_col)
-		_bar(x-28,y+1,54,32,3,INK)
-		var opt_dis = opt_btn != null and opt_btn.disabled
-		var opt_hot = opt_btn != null and not opt_dis and (opt_btn.is_hovered() or opt_btn.has_focus())
-		_bar(x-27,y+2,52,14,2,active_col if opt_hot else (Color("282b34") if opt_dis else Color("414552")))
-		_bar(x-26,y+3,50,12,2,active_wing if opt_hot else Color("14161e"))
-		_text("OPTIONS",x,y+9,48,Color("6e7280") if opt_dis else (Color.white if opt_hot else ICE))
-		var play_hot = play_btn != null and (play_btn.is_hovered() or play_btn.has_focus())
-		_bar(x-27,y+18,52,14,2,Color("5eff8f") if play_hot else Color("28c85a"))
-		_bar(x-26,y+19,50,12,2,Color("1c4a2b") if play_hot else Color("102418"))
-		_text("PLAY!",x,y+25,48,Color.white if play_hot else Color("5eff8f"))
+		_draw_codex_prompt(prompt,x,y)
 		return
 	var star = b.get_node_or_null("CCStar") if _other else null
 	if star != null and star.visible:
@@ -498,14 +532,13 @@ func _card(b,x,y,picks):
 func _draw():
 	if not is_instance_valid(css) or _sides.size()!=2:
 		return
-	# Subtle Strive-style vertical edge text along the outer margins.
-	_edge_label("PLAYER 1  //  VERSUS",8,92,-PI*0.5,Color(1,1,1,0.35))
-	_edge_label("PLAYER 2  //  VERSUS",632,92,PI*0.5,Color(1,1,1,0.35))
 	var picks = ["",""]
+	var showns = ["",""]
+	var wms = [null,null]
 	for i in [0,1]:
 		var display = _sides[i][0]
-		var label = display.get_node("%CharacterLabel")
-		var shown = label.text if display.is_visible_in_tree() and display.get_node("%CharacterPortrait").is_visible_in_tree() else ""
+		var label = _sides[i][7]
+		var shown = label.text if display.is_visible_in_tree() and _sides[i][8].is_visible_in_tree() else ""
 		var pick = css.selected_characters.get(i+1)
 		var wm = null
 		if _other:
@@ -526,6 +559,38 @@ func _draw():
 						break
 		elif pick != null and shown!="":
 			picks[i] = pick.get("name","")
+		showns[i] = shown
+		wms[i] = wm
+	if style > 0 and _alt != null:
+		_alt.draw_screen(self, picks, showns, wms)
+		_rules.captions(self)
+		for e in _layout:
+			if e[5] != "":
+				_button(e[0],e[1],e[2],e[3],e[5])
+		_button(search.options_button,71,338,70,"OPTIONS")
+		if search.line_edit.is_visible_in_tree():
+			var narrow = search.line_edit.text != ""
+			var sw = 112 if narrow else 216
+			var focused = search.line_edit.has_focus()
+			var edge = side_tint(css.current_player-1) if focused else Color("414552")
+			_bar(408,338,sw,16,5,edge)
+			_bar(409,339,sw-2,14,5,Color("14161e"))
+			_bar(408,338,4,16,5,side_tint(css.current_player-1))
+			if narrow:
+				_button(search.clear_button,526,338,41,"CLEAR")
+				var all_on = search.show_all_button.pressed
+				var all_edge = side_tint(css.current_player-1) if (all_on or search.show_all_button.is_hovered()) else Color("414552")
+				_bar(571,338,60,16,5,all_edge)
+				_bar(572,339,58,14,5,P1_WING if all_on else Color("14161e"))
+				_text("ALL",603,346,56,Color.white if all_on else BONE)
+		return
+	# Subtle Strive-style vertical edge text along the outer margins.
+	_edge_label("PLAYER 1  //  VERSUS",8,92,-PI*0.5,Color(1,1,1,0.35))
+	_edge_label("PLAYER 2  //  VERSUS",632,92,PI*0.5,Color(1,1,1,0.35))
+	for i in [0,1]:
+		var display = _sides[i][0]
+		var shown = showns[i]
+		var wm = wms[i]
 		var left = i==0
 		var d = 1 if left else -1
 		var col = side_tint(i)

@@ -11,15 +11,17 @@ var _elapsed = 0.0
 var _p1_name = "P1"
 var _p2_name = "P2"
 
+const FONT_DATA = preload("res://ui/PixeloidSans-Bold.ttf")
+const CUT_SHADER = preload("res://GearHUD/cut.gdshader")
 const BONE = "f4f1e8"
 const INK = "0b0c10"
 const GOLD = "ffd415"
 const RED = "c4182a"
 const P1_COLOR = "aca2ff"
 const P2_COLOR = "ff7a81"
-const VS_END = 0.65
-const DUEL_END = 1.20
-const ROCK_END = 1.92
+const VS_END = 1.35
+const DUEL_END = 2.15
+const ROCK_END = 3.05
 
 
 func setup(p1: String, p2: String) -> void:
@@ -44,7 +46,7 @@ func _rect(root, x, y, w, h, color):
 func _word(root, caption, size, x, y, color, outline = 1, max_w = 0.0, align_mode = 0):
 	var l = Label.new()
 	var f = DynamicFont.new()
-	f.font_data = load("res://ui/PixeloidSans-Bold.ttf")
+	f.font_data = FONT_DATA
 	f.size = size
 	f.outline_size = outline
 	f.outline_color = Color("07080a")
@@ -155,7 +157,7 @@ func _ready() -> void:
 	for sign_ in [-1, 1]:
 		var l = _word(_rock, "LET'S ROCK!", 81, 320 + sign_ * 3, 128, BONE, 3)
 		var mat = ShaderMaterial.new()
-		mat.shader = load("res://GearHUD/cut.gdshader")
+		mat.shader = CUT_SHADER
 		mat.set_shader_param("side", float(sign_))
 		mat.set_shader_param("slope", 0.10)
 		mat.set_shader_param("gap", 3.0)

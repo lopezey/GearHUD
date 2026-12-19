@@ -13,34 +13,36 @@ A Guilty Gear Strive-inspired, client-side HUD mod for **Your Only Move Is HUSTL
 | ![COUNTER! across the stage behind both fighters](images/counter.png) | ![SLASH! KO moment with PLAYER 1 WIN banner](images/ko.png) |
 | **SUPER** | **Strive Combo Counter** |
 | ![1000 CUTS super callout](images/super.png) | ![Strive-style combo counter with 7 slanted waveform bars](images/combo.png) |
-| **Character Select** | **Pre-Match Versus Splash** |
+| **Character Select (Strive)** | **Pre-Match Versus Splash** |
 | ![Guilty Gear Strive Versus character select screen](images/character_select.png) | ![Strive-style pre-match Versus screen with rotating gear](images/versus.png) |
+| **Character Select (GGXX Wheel)** | **Character Select (Xrd Rev 2)** |
+| ![Guilty Gear XX radial wheel character select screen](images/ggxx_select.png) | ![Guilty Gear Xrd Rev 2 honeycomb character select screen](images/xrd_select.png) |
 
 ## Features
 
 - **Strive-style top bar:** health bars tuck behind the circular portraits with fighter names (or player usernames + custom colors in online matches) directly on the bar, a thorned center clock showing seconds and ticks, a 75% Whiff Cancel notch on the Burst bar, and a low-HP crimson danger pulse on the health bar and portrait ring below 25% HP.
 - **Segmented Tension (Super) bars** with 4 quarter-bar notches that shift from deep rose while charging to pulsing crimson-pink at 1–8 bars and radiant gold at max meter.
-- **Character select screen** is on by default, styled after Guilty Gear Strive's Versus screen in YOMI's P1 lavender / P2 coral-pink palette with matching dark name banners, vertical `PLAYER 1 // VERSUS` / `PLAYER 2 // VERSUS` edge labels, `1` / `2` roster corner badges, a Strive-styled search bar, and Strive-styled style/options popups. Browse 24 named portraits per page using the arrows or mouse wheel. Turn it off in Mod Options → Gear HUD to restore the original selector or another installed selector.
-- **Your Only Select** provides portrait framing and opacity, right-click favorites, filters, custom author wordmarks on the name banners, and local click-to-change picks when both mods are active. Gear HUD uses its own 8-column grid and nameplates. Turn off **Character select screen** to use Your Only Select’s column setting and full-size wordmarks.
-- **Action selection** defaults to Gear. Choose Roman Cancel under Mod Options â†’ Gear HUD â†’ Action selection style for cyan highlights and compact switches. F2 restores the original controls.
+- **Three Character Select styles** (switchable live under Mod Options → Gear HUD → **Character select style**): **Strive** (default 8-column slanted grid), **GGXX Wheel** (concentric radial wheel with center `RANDOM` core and collapsible `MATCH RULES` drawer), and **Xrd Rev 2** (24-cell honeycomb cluster with center `? RND` hex and angled name ribbons). All three use YOMI's P1 lavender / P2 coral-pink palette, a Strive-styled search bar, Strive-styled style/options popups, and 24 portraits per page with arrow or mouse-wheel pagination.
+- **Your Only Select** and **Character Codex** compatibility: Your Only Select provides portrait framing and opacity, right-click favorites, filters, custom author wordmarks on the name banners, and local click-to-change picks; Character Codex's `OPTIONS` / `PLAY!` card prompt renders in matching Strive style directly on the roster cards. Turn off **Character select screen** to use another selector's layout.
+- **Action selection** defaults to Gear. Choose Roman Cancel under Mod Options → Gear HUD → Action selection style for cyan highlights and compact switches.
 - **Air Options and Free Cancels** sit between each portrait and Burst. Spent charges dim, counts above four use a number, and fighters with air gauges keep a fuel bar.
 - **Full-screen `COUNTER!` and KO moments:** `COUNTER!` and KO callouts (`SLASH!`, `PERFECT`, `TIME'S UP`, `DOUBLE K.O.`) render behind the fighters on the stage floor with a diagonal cut, plus a `PLAYER 1 WIN` / `PLAYER 2 WIN` banner replacing the plain win label.
 - **Side pop-ups** use Outlined text by default. Choose Compact bands for color accents. Super shows the move and level for 1.4 seconds, Burst and Parry hold for 1.2 seconds, and Free Cancel and Whiff hold for 1 second.
 - **Turn information** includes last move nameplates beneath the health bars and a frame advantage banner above the action buttons.
 - **Round start** opens with a Strive-style **Versus** screen (top-left P1 name with lavender shadow, rotating center gear, bottom-right P2 name with coral-pink shadow) followed by `DUEL 1` and `LET'S ROCK!` — works in live matches, modded matchups, and replays.
-- **In-match menus & utility strip:** Pause (`Esc`), Post-Match (`Rematch` / `Quit`), Replay Controls (`Playback`), the In-Match Chat Box, and the bottom utility strip all share the same dark-ink and crimson Strive theme (restored to vanilla with `F2`).
+- **In-match menus & utility strip:** Pause (`Esc`), Post-Match (`Rematch` / `Quit`), Replay Controls (`Playback`), the In-Match Chat Box, and the bottom utility strip all share the same dark-ink and crimson Strive theme.
 - **DI and character controls** style the existing inputs, including Mutantâ€™s Juke and Cowboyâ€™s Sight.
 - **Two combo counter styles:** switch between **Strive** (default â€” translucent game combo digits that grow with hit count, 7 slanted waveform bars, and `Beat` on combo end) and **Classic** (slashed red/yellow bands) in Mod Options.
 - **Custom health bars** are replaced by Gear HUD by default. Enable **Restore custom fighter health bars** in Mod Options to keep a fighterâ€™s own HUD on their side. The other player can still use Gear HUD.
 - **Visual only (`client_side: true`):** never writes to match state, safe for online play and replays.
 
-## Controls & Mod Options
+## Mod Options
 
-- **`F2`** â€” swap between Gear HUD and the vanilla HUD at any time.
-- **`F1`** â€” the game's built-in toggle still hides everything cleanly.
-- **Mod Options â†’ Gear HUD** â€” toggle `COUNTER!`, `COUNTER! flash brightness (%)`, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`, and **Combo counter style** (`Strive` / `Classic`).
+Open **Mod Options → Gear HUD** to configure every section independently:
 
-Scroll down in **Mod Options â†’ Gear HUD** to choose **Side pop-up style** and turn frame advantage, last move nameplates, round start, the DI wheel, and character-specific controls on or off independently.
+- **Screens & Compatibility:** Character select screen, Character select style (`Strive` / `GGXX Wheel` / `Xrd Rev 2`), Restore custom fighter health bars.
+- **Match Callouts:** Round start (Versus / DUEL 1), `COUNTER!`, `COUNTER! flash brightness (%)`, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`.
+- **HUD & Controls:** Combo counter style (`Strive` / `Classic`), Side pop-up style (`Outlined text` / `Compact bands`), Action selection style (`Gear` / `Roman Cancel`), Frame advantage banner, Last move nameplates, DI wheel, and Character-specific controls.
 
 ![Gear HUD page in Mod Options](images/options.png)
 

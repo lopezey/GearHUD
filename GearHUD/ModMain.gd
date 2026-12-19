@@ -4,9 +4,6 @@ extends Node
 const Adapter = preload("res://GearHUD/Adapter.gd")
 const Watcher = preload("res://GearHUD/Watcher.gd")
 
-# F1 is the game's own "hide everything" key. This one swaps to the vanilla HUD.
-const SWAP_KEY = KEY_F2
-
 var _main = null
 var _adapter = null
 
@@ -27,8 +24,3 @@ func _physics_process(_delta: float) -> void:
 	var watcher = Watcher.new()
 	watcher.adapter = _adapter
 	main.add_child(watcher)
-
-
-func _unhandled_key_input(event: InputEventKey) -> void:
-	if event.pressed and not event.echo and event.scancode == SWAP_KEY and is_instance_valid(_adapter):
-		_adapter.enabled = not _adapter.enabled

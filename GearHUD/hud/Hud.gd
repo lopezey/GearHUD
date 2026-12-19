@@ -80,7 +80,7 @@ func _show_player(side: int, p: Dictionary, combo_style: int, snap: bool, delta:
 		_trail[side] = p.trail
 	else:
 		_trail[side] = max(p.trail, _trail[side] - TRAIL_SPEED * delta)
-	var pulse = 0.5 + 0.5 * sin(_pulse_t * 6.0)
+	var pulse = round((0.5 + 0.5 * sin(_pulse_t * 6.0)) * 8.0) / 8.0
 	var danger = p.hp > 0.0 and p.hp <= 0.25 and p.armor == 0
 	var health = s.get_node("Health")
 	var tones = ORANGE if p.hp <= 0.3 else YELLOW

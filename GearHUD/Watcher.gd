@@ -13,6 +13,14 @@ var _ko = null
 var _tick = -1
 var _old = {}
 var _mod_options = null
+var _opt_page = null
+var _replays = null
+var _global = null
+
+
+func _ready() -> void:
+	_replays = get_node("/root/ReplayManager")
+	_global = get_node("/root/Global")
 
 
 func _physics_process(_delta: float) -> void:
@@ -60,22 +68,24 @@ func _attach(game) -> void:
 
 
 func _is_seeking() -> bool:
-	return get_node("/root/ReplayManager").resimulating
+	return _replays.resimulating
 
 
 func _can_show() -> bool:
-	return adapter.enabled and not _is_seeking() and not get_node("/root/Global").ui_hidden
+	return adapter.enabled and not _is_seeking() and not _global.ui_hidden
 
 
 func _option(key: String, default):
-	if not is_instance_valid(_mod_options):
-		_mod_options = get_node_or_null("/root/Main/ModOptions")
-	if _mod_options == null or _mod_options.menu == null:
-		return default
-	var menus = _mod_options.menu.menus
-	if not menus.has("GearHUD"):
-		return default
-	return menus["GearHUD"].current_values.get(key, default)
+	if not is_instance_valid(_opt_page):
+		if not is_instance_valid(_mod_options):
+			_mod_options = get_node_or_null("/root/Main/ModOptions")
+		if _mod_options == null or _mod_options.menu == null:
+			return default
+		var menus = _mod_options.menu.menus
+		if not menus.has("GearHUD"):
+			return default
+		_opt_page = menus["GearHUD"]
+	return _opt_page.current_values.get(key, default)
 
 
 func _on_parried(side: int) -> void:

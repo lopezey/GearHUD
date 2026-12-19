@@ -7,8 +7,11 @@ var scroll
 var rows
 var toggle
 var compact = false
+var drawer = false
+var _skin = null
 var _overrides = []
 var _original
+var _last_draw_sig = []
 
 func _style(control, key, color):
 	var prev = control.get_stylebox(key) if control.has_stylebox_override(key) else null
@@ -25,17 +28,20 @@ func _button(control,color):
 	_style(control,"pressed","803043")
 
 func setup(css,skin):
+	_skin = skin
 	panel = css.game_settings_panel_container
 	scroll = panel.get_node("VBoxContainer/ScrollContainer")
 	rows = panel.get_node("%GameSettingsContainer")
+	drawer = skin.style > 0
+	compact = drawer
 	css.add_child(self)
 	css.move_child(self,panel.get_index())
 	_original = scroll.scroll_vertical
 	toggle = Button.new()
-	toggle.rect_position = Vector2(222,3)
-	toggle.rect_size = Vector2(190,16)
+	toggle.rect_position = Vector2(410,306) if drawer else Vector2(222,3)
+	toggle.rect_size = Vector2(88,16) if drawer else Vector2(190,16)
 	toggle.self_modulate.a = 0
-	toggle.hint_tooltip = "Collapse match rules"
+	toggle.hint_tooltip = "Expand match rules" if compact else "Collapse match rules"
 	add_child(toggle)
 	toggle.connect("pressed",self,"_toggle")
 	if skin._other:
@@ -71,12 +77,19 @@ func setup(css,skin):
 func _toggle():
 	compact = not compact
 	toggle.hint_tooltip = "Expand match rules" if compact else "Collapse match rules"
+	if drawer:
+		toggle.rect_position = Vector2(410,306) if compact else Vector2(222,3)
+		toggle.rect_size = Vector2(88,16) if compact else Vector2(190,16)
+	_last_draw_sig = []
 
 func refresh(skin):
 	visible = panel.visible
 	if visible:
 		skin._place(panel,225,-500 if compact else 21,184,140)
-		update()
+		var sig = [compact, scroll.scroll_vertical, rows.get_child_count()]
+		if sig != _last_draw_sig:
+			_last_draw_sig = sig
+			update()
 
 func clear():
 	for item in _overrides:
@@ -91,6 +104,8 @@ func clear():
 
 func _draw():
 	if compact:
+		if drawer:
+			return
 		draw_rect(Rect2(222,3,190,68),INK)
 		draw_rect(Rect2(247,65,145,104),INK)
 		draw_rect(Rect2(225,53,184,15),Color("252733"))
@@ -106,9 +121,24 @@ func _draw():
 		if r.size.x > 0 and r.size.y > 0:
 			draw_rect(r,Color("171820") if index%2==0 else Color("20212b"))
 		index += 1
+	if drawer and _skin != null:
+		draw_colored_polygon(PoolVector2Array([Vector2(225,3),Vector2(417,3),Vector2(411,19),Vector2(219,19)]),RED)
+		var btn_c = Color("fe797f") if toggle.is_hovered() else Color("801127")
+		draw_colored_polygon(PoolVector2Array([Vector2(398,3),Vector2(417,3),Vector2(411,19),Vector2(392,19)]),btn_c)
+		var f = _skin._small
+		var tw = f.get_string_size("MATCH RULES").x
+		draw_string(f,Vector2(round(315-tw*0.5),round(11+f.get_ascent()-f.get_height()*0.5)),"MATCH RULES",Color("f4f1e8"))
+		var mw = f.get_string_size("-").x
+		draw_string(f,Vector2(round(404-mw*0.5),round(11+f.get_ascent()-f.get_height()*0.5)),"-",Color("f4f1e8"))
 
 func captions(skin):
 	if not visible:
+		return
+	if drawer and compact:
+		var hot = toggle.is_hovered() or toggle.has_focus()
+		skin._bar(410,306,86,15,4,Color("ff8844") if hot else Color("c45424"))
+		skin._bar(411,307,84,13,4,Color("2e1b14") if hot else Color("1c1512"))
+		skin._text("MATCH RULES",455,313,82,Color.white if hot else Color("ffd415"))
 		return
 	skin._bar(219,3,192,16,6,RED)
 	skin._bar(392,3,19,16,6,Color("801127") if not toggle.is_hovered() else Color("fe797f"))

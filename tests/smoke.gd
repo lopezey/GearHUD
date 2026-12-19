@@ -13,8 +13,6 @@ func run():
 	yield(turn("GroundedPunch", null, "HSlash", null), "completed"); yield(sec(0.15), "timeout"); c("counter=True"); yield(shot("counter"), "completed")
 	yield(turn("NunChukLight", null, "Wait", null), "completed"); yield(sec(0.2), "timeout"); c("combo=True red=1"); yield(shot("combo"), "completed")
 	game.undo(); yield(sec(1.5), "timeout"); game = main.game; c("undo: combo=False counter=False red=1")
-	yield(key(KEY_F2), "completed"); c("F2: hud=False"); yield(key(KEY_F2), "completed")
-	yield(key(KEY_F1), "completed"); yield(sec(0.1), "timeout"); c("F1: hud=False"); yield(key(KEY_F1), "completed")
 	yield(boot("Ninja", "Cowboy", {"char_distance": 150}), "completed")
 	yield(turn("GroundedPunch", null, "Wait", null), "completed"); yield(sec(0.35), "timeout"); c("popup=whiff"); yield(shot("whiff"), "completed")
 	get_tree().quit()
