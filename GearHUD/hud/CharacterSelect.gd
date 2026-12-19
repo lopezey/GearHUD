@@ -95,10 +95,17 @@ func _font(size, outline = -1):
 	return f
 
 func _save(n, key):
-	if not _saved.has(n):
-		_saved[n] = {}
-	if not _saved[n].has(key):
-		_saved[n][key] = n.get(key)
+	var nid = n.get_instance_id()
+	if not _saved.has(nid):
+		_saved[nid] = [n, {}]
+	if not _saved[nid][1].has(key):
+		_saved[nid][1][key] = n.get(key)
+
+func _saved_get(n, key, fallback = null):
+	var entry = _saved.get(n.get_instance_id())
+	if entry != null and entry[1].has(key):
+		return entry[1][key]
+	return fallback
 
 func _apply_value(n, key, value):
 	_save(n, key)
@@ -230,19 +237,25 @@ func setup(owner_css, sel_style = 0):
 	_rules.setup(css,self)
 
 func clear():
-	_rules.clear()
-	for n in _saved:
+	if is_instance_valid(_rules):
+		_rules.clear()
+	for id in _saved:
+		var entry = _saved[id]
+		var n = entry[0]
 		if is_instance_valid(n):
-			for key in _saved[n]:
-				n.set(key, _saved[n][key])
+			for key in entry[1]:
+				n.set(key, entry[1][key])
+	_saved.clear()
 	if is_instance_valid(css):
 		css.bttContainer.queue_sort()
 		css.h_box_container.queue_sort()
 		for side in _sides:
-			side[0].queue_sort()
+			if is_instance_valid(side[0]):
+				side[0].queue_sort()
 		if _other:
 			css._apply_layout()
-	get_parent().remove_child(self)
+	if get_parent() != null:
+		get_parent().remove_child(self)
 	queue_free()
 
 # Keep YourOnlySelect in charge of filtering, favorites and persistence.
@@ -264,7 +277,8 @@ func _input(event):
 			return
 		if style > 0 and not _rules.compact:
 			return
-		if search.options_panel.visible or css.get_node("%TextureCapDim").visible:
+		var cap_dim = css.get_node_or_null("%TextureCapDim")
+		if search.options_panel.visible or (cap_dim != null and cap_dim.visible):
 			return
 		var codex_layer = css.get("__tri_char_codex__options_layer")
 		if is_instance_valid(codex_layer) and codex_layer.visible:
@@ -303,9 +317,9 @@ func _side(i):
 		_apply_value(bg,"material",data[3])
 		_apply_value(bg,"modulate",P1_WING if i == 0 else P2_WING)
 		_apply_value(data[5],"color",P1_COLOR if i == 0 else P2_COLOR)
-	elif _saved.has(bg):
-		bg.material = _saved[bg]["material"]
-		bg.stretch_mode = _saved[bg]["stretch_mode"]
+	elif _saved.has(bg.get_instance_id()):
+		bg.material = _saved_get(bg, "material", bg.material)
+		bg.stretch_mode = _saved_get(bg, "stretch_mode", bg.stretch_mode)
 	if banner.texture != null:
 		var size = banner.texture.get_size()
 		var r = _region(banner.texture)
@@ -324,8 +338,8 @@ func _side(i):
 	var label = data[7]
 	if label.align != Label.ALIGN_LEFT:
 		_fade(label)
-	elif _saved.has(label):
-		label.self_modulate = _saved[label]["self_modulate"]
+	elif _saved.has(label.get_instance_id()):
+		label.self_modulate = _saved_get(label, "self_modulate", label.self_modulate)
 	var portrait = data[8]
 	_place(portrait,56 if i==0 else 520,148,64,64) if style > 0 else _place(portrait,74 if i==0 else 502,54,64,64)
 	var sx = (14 if i==0 else 542) if style > 0 else (19 if i==0 else (531 if _other else 485))

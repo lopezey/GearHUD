@@ -94,7 +94,8 @@ func _release(id) -> void:
 	var f = _faces[id]
 	if is_instance_valid(f):
 		f.restore()
-		f.get_parent().remove_child(f)
+		if f.get_parent() != null:
+			f.get_parent().remove_child(f)
 		f.queue_free()
 	_faces.erase(id)
 

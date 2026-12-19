@@ -33,10 +33,11 @@ func _box(bg, border = null, top = 1, left = 1, right = 1, bottom = 1, pad_x = 6
 func _save_and_set(node, prop: String, value) -> void:
 	if not is_instance_valid(node):
 		return
-	if not _saved.has(node):
-		_saved[node] = {}
-	if not _saved[node].has(prop):
-		_saved[node][prop] = node.get(prop)
+	var nid = node.get_instance_id()
+	if not _saved.has(nid):
+		_saved[nid] = [node, {}]
+	if not _saved[nid][1].has(prop):
+		_saved[nid][1][prop] = node.get(prop)
 	if node.get(prop) != value:
 		node.set(prop, value)
 
@@ -205,8 +206,10 @@ func clear() -> void:
 			else:
 				item[0].add_stylebox_override(item[1], item[2])
 	_saved_sb.clear()
-	for node in _saved:
+	for id in _saved:
+		var entry = _saved[id]
+		var node = entry[0]
 		if is_instance_valid(node):
-			for prop in _saved[node]:
-				node.set(prop, _saved[node][prop])
+			for prop in entry[1]:
+				node.set(prop, entry[1][prop])
 	_saved.clear()

@@ -94,6 +94,8 @@ func _toggle():
 	_last_draw_sig = []
 
 func refresh(skin):
+	if not is_instance_valid(panel):
+		return
 	visible = panel.visible
 	if visible:
 		skin._place(panel,225,-500 if compact else 21,184,140)
@@ -109,11 +111,13 @@ func clear():
 				item[0].remove_stylebox_override(item[1])
 			else:
 				item[0].add_stylebox_override(item[1],item[2])
-	scroll.scroll_vertical = _original
+	if is_instance_valid(scroll):
+		scroll.scroll_vertical = _original
 	var parent = get_parent()
-	parent.remove_child(self)
-	if _orig_panel_idx >= 0 and is_instance_valid(panel) and panel.get_parent() == parent:
-		parent.move_child(panel, min(_orig_panel_idx, parent.get_child_count() - 1))
+	if parent != null:
+		parent.remove_child(self)
+		if _orig_panel_idx >= 0 and is_instance_valid(panel) and panel.get_parent() == parent:
+			parent.move_child(panel, min(_orig_panel_idx, parent.get_child_count() - 1))
 	queue_free()
 
 func _draw():
