@@ -244,6 +244,9 @@ func _input(event):
 			return
 		if search.options_panel.visible or css.get_node("%TextureCapDim").visible:
 			return
+		var codex_layer = css.get("__tri_char_codex__options_layer")
+		if is_instance_valid(codex_layer) and codex_layer.visible:
+			return
 		for data in _sides:
 			if data[0].style_menu.visible or data[0].random_menu.visible:
 				return
@@ -458,6 +461,24 @@ func _card(b,x,y,picks):
 	_bar(x-28,y+24,54,10,1,INK)
 	var dim = b.modulate.a < 0.5 or (b.disabled and css.go_button.disabled and tag=="")
 	_text(b.text,x,y+29,53,Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE))
+	var prompt = b.get_node_or_null("CharSelectOptionsPrompt")
+	if prompt != null and prompt.visible:
+		var opt_btn = prompt.get_node_or_null("OptionsButton")
+		var play_btn = prompt.get_node_or_null("PlayButton")
+		var active_col = side_tint(css.current_player-1)
+		var active_wing = P1_WING if css.current_player == 1 else P2_WING
+		_bar(x-29,y,56,34,3,active_col)
+		_bar(x-28,y+1,54,32,3,INK)
+		var opt_dis = opt_btn != null and opt_btn.disabled
+		var opt_hot = opt_btn != null and not opt_dis and (opt_btn.is_hovered() or opt_btn.has_focus())
+		_bar(x-27,y+2,52,14,2,active_col if opt_hot else (Color("282b34") if opt_dis else Color("414552")))
+		_bar(x-26,y+3,50,12,2,active_wing if opt_hot else Color("14161e"))
+		_text("OPTIONS",x,y+9,48,Color("6e7280") if opt_dis else (Color.white if opt_hot else ICE))
+		var play_hot = play_btn != null and (play_btn.is_hovered() or play_btn.has_focus())
+		_bar(x-27,y+18,52,14,2,Color("5eff8f") if play_hot else Color("28c85a"))
+		_bar(x-26,y+19,50,12,2,Color("1c4a2b") if play_hot else Color("102418"))
+		_text("PLAY!",x,y+25,48,Color.white if play_hot else Color("5eff8f"))
+		return
 	var star = b.get_node_or_null("CCStar") if _other else null
 	if star != null and star.visible:
 		_bar(x+12,y,14,12,3,INK)
