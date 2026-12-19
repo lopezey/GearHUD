@@ -72,10 +72,10 @@ func setup(skin, sel_style: int) -> void:
 
 func _build_ggxx() -> void:
 	var cx = 320.0
-	var cy = 178.0
-	var r_in = 34.0
-	var r_mid = 80.0
-	var r_out = 130.0
+	var cy = 172.0
+	var r_in = 32.0
+	var r_mid = 76.0
+	var r_out = 124.0
 	var rim = Color("4a382c")
 	var web = Color("1d3f8c")
 	_bg_polys.append([PoolVector2Array([Vector2(246, 22), Vector2(394, 22), Vector2(394, 170), Vector2(246, 170)]), INK])
@@ -268,7 +268,7 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 		for arc in _core_arcs:
 			skin.draw_colored_polygon(arc[0], Color.white if rnd_hot else arc[1])
 		skin.draw_colored_polygon(_core_inner, Color("1a3234") if rnd_hot else Color("101820"))
-		skin._text("RANDOM", 320, 178, 52, Color.white if rnd_hot else TEAL)
+		skin._text("RANDOM", 320, 172, 50, Color.white if rnd_hot else TEAL)
 	else:
 		skin.draw_colored_polygon(_core_outer, GOLD if rnd_hot else RED)
 		skin.draw_colored_polygon(_core_inner, RED if rnd_hot else Color("3a1218"))
@@ -304,12 +304,12 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 		skin._button(skin._sides[i][0].style_menu_button, bx, 314, 58, "STYLES")
 		skin._button(skin._sides[i][0].random_menu_button, bx + 62, 314, 18, "?")
 
-	# Pagination (< 1 / 3 >) flanking bottom-left of wheel/honeycomb
-	var ax0 = 158
-	var ax1 = 212
-	skin._button(skin._arrows[0], ax0, 306, 18, "<")
-	skin._button(skin._arrows[1], ax1, 306, 18, ">")
-	skin._text("%d / %d" % [skin.page + 1, skin.pages], (ax0 + ax1) * 0.5 + 10, 314, 42, GOLD)
+	# Pagination (< 1 / 3 >) centered above GO
+	var ax0 = 278
+	var ax1 = 339
+	skin._button(skin._arrows[0], ax0, 310, 18, "<")
+	skin._button(skin._arrows[1], ax1, 310, 18, ">")
+	skin._text("%d / %d" % [skin.page + 1, skin.pages], 320, 318, 36, GOLD)
 
 	# YourOnlySelect filter tabs at top-center if installed
 	if skin._other:

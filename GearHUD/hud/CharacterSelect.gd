@@ -152,8 +152,8 @@ func setup(owner_css, sel_style = 0):
 		_sides.append([display, offset.get_node("Character"+s), bg, mat, center, bg.get_parent().get_node("ColorRectEdge"), display.get_node("%PlayerLabel"), display.get_node("%CharacterLabel"), display.get_node("%CharacterPortrait")])
 		var b = Button.new()
 		add_child(b)
-		b.rect_position = Vector2(158 if i==0 else 212, 306) if style > 0 else Vector2(243 if i==0 else 371,194)
-		b.rect_size = Vector2(22,16) if style > 0 else Vector2(24,16)
+		b.rect_position = Vector2(278 if i==0 else 339, 310) if style > 0 else Vector2(243 if i==0 else 371,194)
+		b.rect_size = Vector2(23,16) if style > 0 else Vector2(24,16)
 		b.self_modulate.a = 0
 		b.connect("pressed",self,"_step",[-1 if i==0 else 1])
 		_arrows.append(b)
@@ -179,7 +179,7 @@ func setup(owner_css, sel_style = 0):
 	_apply_value(css.scroll_container,"follow_focus",false)
 	_apply_value(css.scroll_container,"modulate",Color(1,1,1,0))
 	if style == 1:
-		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,290,148,60,60,""],
+		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,292,144,56,56,""],
 			[css.go_button,264,332,112,25,"GO"]]
 	elif style == 2:
 		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,298,158,44,44,""],
