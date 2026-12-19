@@ -192,11 +192,27 @@ func popup(side: int, kind: String, text: String = "", tag: String = "") -> void
 		_hud.popup(side, kind, text, tag, int(_option("popup_style", 0)))
 
 
+func _exit_tree() -> void:
+	if is_instance_valid(_select_skin):
+		_select_skin.clear()
+		_select_skin = null
+	_menus.clear()
+	_actions.clear()
+	_stop_intro()
+
+
 func _update_select():
 	var css = main.get_node_or_null("%CharacterSelect") if is_instance_valid(main) else null
 	if enabled and css != null and css.is_visible_in_tree() and css.searchBar != null and _option("character_select",true):
 		var style = int(_option("character_select_style", 0))
 		if not is_instance_valid(_select_skin):
+			for child in css.get_children():
+				if child.get_script() == SelectSkin or child.name.begins_with("GearSelect"):
+					if child.has_method("clear"):
+						child.clear()
+					else:
+						css.remove_child(child)
+						child.queue_free()
 			_select_skin = SelectSkin.new()
 			_select_skin.setup(css, style)
 		elif _select_skin.style != style:

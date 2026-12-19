@@ -28,6 +28,14 @@ func _button(control,color):
 	_style(control,"pressed","803043")
 
 func setup(css,skin):
+	name = "GearMatchRules"
+	for child in css.get_children():
+		if child != self and (child.name.begins_with("GearMatchRules") or child.get_script() == get_script()):
+			if child.has_method("clear"):
+				child.clear()
+			else:
+				css.remove_child(child)
+				child.queue_free()
 	_skin = skin
 	panel = css.game_settings_panel_container
 	scroll = panel.get_node("VBoxContainer/ScrollContainer")
