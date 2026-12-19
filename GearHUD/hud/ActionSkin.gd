@@ -4,6 +4,7 @@ const Face = preload("res://GearHUD/hud/ActionFace.gd")
 var _faces = {}
 var _slider_themes = {}
 var _pad_layout = {}
+var _prepped_rows = {}
 var _slider_theme = null
 var _generation = 0
 var _plain_font
@@ -26,6 +27,15 @@ func refresh(main, style: int, font: Font, di_on: bool, extras: bool) -> void:
 			if di != null and di.is_visible_in_tree() and di.has_node("PlotPanelNub"):
 				var dial = _face(di, di.panel, Face.DIAL, font, true)
 				dial.show_dial(di)
+		if extras:
+			var rid = row.get_instance_id()
+			if not _prepped_rows.has(rid) and row.get("buttons") != null:
+				_prepped_rows[rid] = row
+				if is_instance_valid(row.fighter_extra):
+					_prep_pads(row.fighter_extra)
+				for b in row.buttons:
+					if is_instance_valid(b) and is_instance_valid(b.get("data_node")):
+						_prep_pads(b.data_node)
 		if extras and is_instance_valid(row.fighter_extra):
 			_extra(row.fighter_extra, style, font)
 		var picked = row.current_button
@@ -63,6 +73,9 @@ func refresh(main, style: int, font: Font, di_on: bool, extras: bool) -> void:
 	for id in _pad_layout.keys():
 		if not is_instance_valid(_pad_layout[id][0]):
 			_pad_layout.erase(id)
+	for id in _prepped_rows.keys():
+		if not is_instance_valid(_prepped_rows[id]):
+			_prepped_rows.erase(id)
 
 
 func _face(host, original, kind, font, sibling = false):
@@ -114,6 +127,7 @@ func clear() -> void:
 			entry[0].size_flags_horizontal = entry[1]
 			entry[0].rect_min_size = entry[2]
 	_pad_layout.clear()
+	_prepped_rows.clear()
 
 
 func _get_slider_theme() -> Theme:
@@ -158,6 +172,24 @@ func _get_slider_theme() -> Theme:
 		_slider_theme.set_stylebox("panel", "PopupMenu", ob_n)
 		_slider_theme.set_stylebox("hover", "PopupMenu", ob_h)
 	return _slider_theme
+
+
+func _prep_pads(node) -> void:
+	if not node is Control:
+		return
+	if node.has_method("try_hide_sections") and node.has_node("PanelContainer/Buttons") and node.has_node("Label"):
+		var panel = node.get_node("PanelContainer")
+		var pid = panel.get_instance_id()
+		if not _pad_layout.has(pid):
+			_pad_layout[pid] = [panel, panel.size_flags_horizontal, panel.rect_min_size]
+		if panel.rect_min_size.x < 52.0:
+			panel.rect_min_size = Vector2(52.0, panel.rect_min_size.y)
+		if panel.size_flags_horizontal != Control.SIZE_SHRINK_CENTER:
+			panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		return
+	for child in node.get_children():
+		if child is Control:
+			_prep_pads(child)
 
 
 # Only decorate standard fighter controls. Never replace a mod's custom script
