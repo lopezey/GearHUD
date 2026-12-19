@@ -1,0 +1,24 @@
+# Packages the GearHUD folder as GearHUD.zip, ready for the game's mods folder.
+#
+# Do not use Compress-Archive for this: Windows PowerShell writes "\" in the entry
+# names, and the game's mod loader splits paths on "/", so it would skip the mod.
+
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+
+$source = Join-Path $PSScriptRoot "GearHUD"
+$zipPath = Join-Path $PSScriptRoot "GearHUD.zip"
+if (Test-Path $zipPath) { Remove-Item $zipPath }
+
+$zip = [System.IO.Compression.ZipFile]::Open($zipPath, "Create")
+try {
+    $count = 0
+    foreach ($file in Get-ChildItem $source -Recurse -File) {
+        $entry = "GearHUD/" + $file.FullName.Substring($source.Length + 1).Replace("\", "/")
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $entry)
+        $count++
+    }
+}
+finally { $zip.Dispose() }
+
+Write-Output "Packed $count files into $zipPath"

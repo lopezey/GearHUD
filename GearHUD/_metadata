@@ -1,0 +1,13 @@
+{
+  "name": "GearHUD",
+  "friendly_name": "Gear HUD",
+  "description": "Guilty Gear Strive-inspired HUD in YOMI Hustle's own flat pixel style: tucked health bars with names on the bar, thorned clock, 75% burst notch, switchable Strive/Classic combo counter, and COUNTER!, SLASH! KO, SUPER, BURST!, PARRY, FREE CANCEL and WHIFF callouts. Configurable in Mod Options, F2 swaps to vanilla. Client-side only.",
+  "author": "lopezey",
+  "version": "0.4",
+  "link": "https://github.com/lopezey/GearHUD",
+  "id": "gear_hud",
+  "overwrites": false,
+  "requires": [""],
+  "priority": 0,
+  "client_side": true
+}

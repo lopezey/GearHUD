@@ -1,0 +1,52 @@
+[gd_scene load_steps=3 format=2]
+
+[ext_resource path="res://GearHUD/hud/SlantBar.gd" type="Script" id=1]
+[ext_resource path="res://GearHUD/hud/Icons.gd" type="Script" id=2]
+
+[node name="Side" type="Node2D"]
+
+[node name="Health" type="Node2D" parent="."]
+position = Vector2( 58, 18 )
+script = ExtResource( 1 )
+size = Vector2( 234, 10 )
+color = Color( 1, 0.8314, 0.0824, 1 )
+highlight = Color( 1, 0.949, 0.2275, 1 )
+
+[node name="PortraitThorn1" type="Polygon2D" parent="."]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 40, 20, 24, 2, 34, 8, 38, 0, 47, 14 )
+
+[node name="PortraitThorn2" type="Polygon2D" parent="."]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 35, 28, 12, 24, 24, 31, 8, 40, 34, 40 )
+
+[node name="PortraitThorn3" type="Polygon2D" parent="."]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 38, 46, 26, 62, 38, 56, 42, 70, 50, 50 )
+
+[node name="PortraitRing" type="Polygon2D" parent="."]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 74, 34, 73.45, 38.9, 71.82, 43.55, 69.2, 47.72, 65.72, 51.2, 61.55, 53.82, 56.9, 55.45, 52, 56, 47.1, 55.45, 42.45, 53.82, 38.28, 51.2, 34.8, 47.72, 32.18, 43.55, 30.55, 38.9, 30, 34, 30.55, 29.1, 32.18, 24.45, 34.8, 20.28, 38.28, 16.8, 42.45, 14.18, 47.1, 12.55, 52, 12, 56.9, 12.55, 61.55, 14.18, 65.72, 16.8, 69.2, 20.28, 71.82, 24.45, 73.45, 29.1 )
+
+[node name="PortraitHole" type="Polygon2D" parent="."]
+color = Color( 0.149, 0.1804, 0.2157, 1 )
+polygon = PoolVector2Array( 72, 34, 71.5, 38.45, 70.02, 42.68, 67.64, 46.47, 64.47, 49.64, 60.68, 52.02, 56.45, 53.5, 52, 54, 47.55, 53.5, 43.32, 52.02, 39.53, 49.64, 36.36, 46.47, 33.98, 42.68, 32.5, 38.45, 32, 34, 32.5, 29.55, 33.98, 25.32, 36.36, 21.53, 39.53, 18.36, 43.32, 15.98, 47.55, 14.5, 52, 14, 56.45, 14.5, 60.68, 15.98, 64.47, 18.36, 67.64, 21.53, 70.02, 25.32, 71.5, 29.55 )
+
+[node name="Burst" type="Node2D" parent="."]
+position = Vector2( 198, 33 )
+script = ExtResource( 1 )
+size = Vector2( 91, 8 )
+color = Color( 0.1137, 0.5529, 0.9608, 1 )
+highlight = Color( 0.3333, 0.7216, 1, 1 )
+notch = 0.75
+
+[node name="Super" type="Node2D" parent="."]
+position = Vector2( 74, 264 )
+script = ExtResource( 1 )
+size = Vector2( 170, 8 )
+color = Color( 0.8314, 0.251, 0.7137, 1 )
+highlight = Color( 1, 0.4784, 0.5059, 1 )
+
+[node name="Icons" type="Node2D" parent="."]
+position = Vector2( 291, 45 )
+script = ExtResource( 2 )

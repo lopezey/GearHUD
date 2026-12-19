@@ -1,0 +1,61 @@
+extends Node2D
+# A thin slanted gauge in the game's own flat two-tone style. It empties toward the
+# outer edge of the screen; the full end is always the one nearest the clock.
+
+const FRAME = Color("4d5d68")
+const EMPTY = Color("0b0c10")
+const LOST = Color("c4182a")
+
+export var size = Vector2(200, 10)
+export var lean = 3.0
+export var color = Color.yellow
+export var highlight = Color.white
+export var notch = -1.0
+
+var _value = 1.0
+var _lost = 0.0
+var _predicted = -1.0
+
+
+# `lost` is drawn in red past the value. `predicted` shades what the turn preview
+# expects to lose; negative hides it.
+func show_values(value: float, lost := 0.0, predicted := -1.0) -> void:
+	value = clamp(value, 0.0, 1.0)
+	if value != _value or lost != _lost or predicted != _predicted:
+		_value = value
+		_lost = clamp(lost, 0.0, 1.0)
+		_predicted = predicted
+		update()
+
+
+func set_tones(main: Color, light: Color) -> void:
+	if main != color or light != highlight:
+		color = main
+		highlight = light
+		update()
+
+
+func _slab(x0: float, x1: float, y0: float, y1: float, tone: Color) -> void:
+	if x1 - x0 < 0.5:
+		return
+	var top = lean * (1.0 - y0 / size.y)
+	var bottom = lean * (1.0 - y1 / size.y)
+	draw_colored_polygon(PoolVector2Array([Vector2(x0 + top, y0), Vector2(x1 + top, y0), Vector2(x1 + bottom, y1), Vector2(x0 + bottom, y1)]), tone)
+
+
+func _draw() -> void:
+	var w = size.x
+	var h = size.y
+	_slab(-2, w + 2, -2, h + 2, FRAME)
+	_slab(-1, w + 1, -1, h + 1, EMPTY)
+	var x = round(w * (1.0 - _value))
+	if _lost > _value:
+		_slab(round(w * (1.0 - _lost)), x, 0, h, LOST)
+	_slab(x, w, 0, h, color)
+	_slab(x, w, 1, 3, highlight)
+	if _predicted >= 0.0 and _predicted < _value:
+		_slab(x, round(w * (1.0 - _predicted)), 0, h, Color(0.77, 0.09, 0.16, 0.6))
+	if notch > 0.0 and notch < 1.0:
+		var nx = round(w * (1.0 - notch))
+		_slab(nx - 1, nx + 1, -3, h + 3, EMPTY)
+		_slab(nx, nx + 1, -2, h + 2, FRAME)
