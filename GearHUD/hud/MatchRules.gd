@@ -11,6 +11,7 @@ var drawer = false
 var _skin = null
 var _overrides = []
 var _original
+var _orig_panel_idx = -1
 var _last_draw_sig = []
 
 func _style(control, key, color):
@@ -42,6 +43,11 @@ func setup(css,skin):
 	rows = panel.get_node("%GameSettingsContainer")
 	drawer = skin.style > 0
 	compact = drawer
+	if drawer:
+		_orig_panel_idx = panel.get_index()
+		var above = max(css.scroll_container.get_index(), css.searchBar.get_index())
+		if _orig_panel_idx < above:
+			css.move_child(panel, above)
 	css.add_child(self)
 	css.move_child(self,panel.get_index())
 	_original = scroll.scroll_vertical
@@ -104,7 +110,10 @@ func clear():
 			else:
 				item[0].add_stylebox_override(item[1],item[2])
 	scroll.scroll_vertical = _original
-	get_parent().remove_child(self)
+	var parent = get_parent()
+	parent.remove_child(self)
+	if _orig_panel_idx >= 0 and is_instance_valid(panel) and panel.get_parent() == parent:
+		parent.move_child(panel, min(_orig_panel_idx, parent.get_child_count() - 1))
 	queue_free()
 
 func _draw():
