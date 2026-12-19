@@ -50,7 +50,20 @@ func _change(state: Array) -> void:
 
 
 func show_header(style, category, active, label) -> void:
-	_change([style, get_parent().rect_size, category, active, label.text, label.modulate])
+	var sz = get_parent().rect_size
+	var txt = label.text
+	var tw = _font.get_string_size(txt).x
+	var pw = sz.x
+	var ox = 0.0
+	if tw > sz.x - 6.0:
+		pw = min(160.0, tw + 10.0)
+		ox = round((sz.x - pw) * 0.5)
+	if position.x != ox:
+		position.x = ox
+	var want_z = 3 if pw > sz.x else 0
+	if z_index != want_z:
+		z_index = want_z
+	_change([style, Vector2(pw, sz.y), category, active, txt, label.modulate])
 
 
 func show_turn(style, btn, hold, chosen) -> void:
@@ -137,7 +150,13 @@ func _header(w, h) -> void:
 		tone = Color("60e69b")
 	elif original == Color.white and not active:
 		tone = WHITE
-	_text(_state[4], w/2, max(12.0, h), tone, max(12.0, w - 8.0))
+	var txt = _state[4]
+	var max_w = max(12.0, w - 6.0)
+	if _font.get_string_size(txt).x > max_w:
+		while txt.length() > 3 and _font.get_string_size(txt + "..").x > max_w:
+			txt = txt.substr(0, txt.length() - 1)
+		txt += ".."
+	_text(txt, w/2, max(12.0, h), tone)
 
 
 func _turn(w, h) -> void:
