@@ -231,8 +231,9 @@ func show_dial(di, keep_panel = false) -> void:
 func _dial() -> void:
 	var steel = Color("39434d")
 	var keep_panel = _state.size() > 4 and _state[4]
+	var sx = 0.80 if keep_panel else 1.0
 	for d in [-1,1]:
-		draw_set_transform(Vector2.ZERO,0,Vector2(d,1))
+		draw_set_transform(Vector2.ZERO,0,Vector2(d * sx,1))
 		draw_colored_polygon(PoolVector2Array([Vector2(14,-20),Vector2(33,-25),Vector2(26,-17),
 			Vector2(32,-18),Vector2(22,-7)]),steel)
 		draw_colored_polygon(PoolVector2Array([Vector2(21,8),Vector2(32,18),Vector2(26,17),
@@ -252,9 +253,10 @@ func _dial() -> void:
 		draw_circle(Vector2.ZERO,5,INK)
 		draw_circle(Vector2.ZERO,3,CYAN)
 		draw_circle(Vector2.ZERO,2,INK)
+	var ny = -36 if keep_panel else -33
 	var w = floor(_font.get_string_size(_state[2]).x/2)+6
-	_bar(-w-2,-33,2*w+5,11,steel,5)
-	_bar(-w,-32,2*w+1,10,INK,4)
-	_bar(-w-1,-23,2*w-2,2,Color("ffd415"),2)
-	draw_set_transform(Vector2(0,-33),0,Vector2.ONE)
+	_bar(-w-2,ny,2*w+5,11,steel,5)
+	_bar(-w,ny+1,2*w+1,10,INK,4)
+	_bar(-w-1,ny+10,2*w-2,2,Color("ffd415"),2)
+	draw_set_transform(Vector2(0,ny),0,Vector2.ONE)
 	_text(_state[2],0,11,WHITE)
