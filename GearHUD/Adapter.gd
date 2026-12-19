@@ -260,13 +260,12 @@ func _process(delta: float) -> void:
 	_tick = game.current_tick
 	var astyle = int(_option("action_style", 0))
 	var extras = bool(_option("fighter_controls", true))
+	_menus.set_strip(main, astyle)
 	if astyle == 2:
 		_set_lift(false)
 		_actions.clear()
-		_menus.set_strip(main, false)
 	else:
 		_set_lift(extras)
-		_menus.set_strip(main, true)
 		_actions.refresh(main, astyle, _hud_font,
 			bool(_option("di_wheel", true)), extras)
 	var restore = bool(_option("restore_fighter_hud", false))

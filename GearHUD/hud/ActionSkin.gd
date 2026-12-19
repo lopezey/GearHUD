@@ -90,13 +90,10 @@ func _face(host, original, kind, font, sibling = false):
 			host.get_parent().add_child(f)
 			if kind == Face.DIAL:
 				f.show_behind_parent = true
-				host.get_parent().move_child(f, 0)
 		else:
 			host.add_child(f)
 			if kind == Face.PAD or kind == Face.DIAL:
-				if kind == Face.DIAL:
-					f.show_behind_parent = true
-				host.move_child(f, 0)
+				f.show_behind_parent = true
 		f.setup(original, kind, font, _plain_font)
 		_faces[id] = f
 	f.generation = _generation
