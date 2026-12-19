@@ -244,12 +244,15 @@ func show_dial(di, keep_panel = false, style = 0) -> void:
 	var base = Vector2.ZERO if get_parent() == di else di.rect_position
 	var ppos = panel.rect_position if panel != null else Vector2.ZERO
 	var psz = panel.rect_size if panel != null else Vector2(50, 50)
-	var full_circle = not keep_panel or (panel != null and abs(psz.x - psz.y) < 4.0 and abs(mid.x - psz.x * 0.5) < 4.0 and abs(mid.y - psz.y * 0.5) < 4.0)
-	var center = base + ppos + (mid if full_circle else Vector2(psz.x * 0.5, psz.y * 0.5))
+	var centered_x = panel != null and abs(mid.x - psz.x * 0.5) < 4.0
+	var full_circle = not keep_panel or (centered_x and abs(psz.x - psz.y) < 4.0 and abs(mid.y - psz.y * 0.5) < 4.0)
+	var semi = keep_panel and not full_circle and centered_x and mid.y > psz.y * 0.75
+	var mode = 0 if full_circle else (1 if semi else 2)
+	var center = base + ppos + (mid if mode < 2 else Vector2(psz.x * 0.5, psz.y * 0.5))
 	if position != center:
 		position = center
 	var fl = panel.get("flash") if panel != null else false
-	_change([style, psz, _dial_label.text, bool(fl), keep_panel, full_circle])
+	_change([style, psz, _dial_label.text, bool(fl), keep_panel, mode])
 
 
 func _arc_seg(r0: float, r1: float, a0: float, a1: float, steps: int = 5) -> PoolVector2Array:
@@ -267,9 +270,31 @@ func _dial() -> void:
 	var roman = _state[0] == ROMAN
 	var steel = Color("226078") if roman else Color("39434d")
 	var keep_panel = _state.size() > 4 and _state[4]
-	var full_circle = _state.size() <= 5 or _state[5]
-	var r = max(23.0, min(_state[1].x, _state[1].y) * 0.5) if keep_panel else 23.0
-	if full_circle:
+	var mode = _state[5] if _state.size() > 5 else 0
+	var r = min(_state[1].x * 0.5, _state[1].y) if mode == 1 else (max(23.0, min(_state[1].x, _state[1].y) * 0.5) if keep_panel else 23.0)
+	if mode == 1:
+		# Upper semicircle (e.g. JumpArc): outer Gear spikes or Roman Cancel halo + rim + flat base rail
+		if roman:
+			for i in range(4):
+				var a0 = -PI + PI * float(i) / 4.0 + 0.08
+				var a1 = -PI + PI * float(i + 1) / 4.0 - 0.08
+				draw_colored_polygon(_arc_seg(r + 2.8, r + 4.8, a0, a1, 5), CYAN if i % 2 == 0 else steel)
+			for i in [0, 1, 2]:
+				var a = -PI * 0.75 + PI * 0.25 * float(i)
+				draw_line(Vector2(cos(a) * (r + 1.0), sin(a) * (r + 1.0)), Vector2(cos(a) * (r + 6.8), sin(a) * (r + 6.8)), CYAN, 1.0)
+		else:
+			var sc = r / 23.0
+			for d in [-1, 1]:
+				draw_set_transform(Vector2.ZERO, 0, Vector2(d * 0.85 * sc, sc))
+				draw_colored_polygon(PoolVector2Array([Vector2(14,-20),Vector2(30,-23),Vector2(25,-16),
+					Vector2(29,-16),Vector2(22,-7)]), steel)
+				draw_colored_polygon(PoolVector2Array([Vector2(22,-16),Vector2(27,-19),Vector2(22,-12)]), Color("73818a"))
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		draw_colored_polygon(_arc_seg(r - 1.0, r + 3.0, -PI, 0.0, 28), steel)
+		draw_colored_polygon(_arc_seg(r - 1.0, r + 1.0, -PI, 0.0, 28), INK)
+		draw_colored_polygon(_arc_seg(r - 1.0, r, -PI, 0.0, 28), CYAN if roman else Color("c4182a"))
+		draw_rect(Rect2(-r - 3.0, -1.0, (r + 3.0) * 2.0, 3.0), steel)
+	elif mode == 0:
 		if roman:
 			# Roman Cancel magic halo: segmented concentric cyan ring + diagonal ticks
 			var outer_r0 = r + (3.2 if keep_panel else 4.2)
@@ -307,7 +332,7 @@ func _dial() -> void:
 			draw_circle(Vector2.ZERO,5,INK)
 			draw_circle(Vector2.ZERO,3,CYAN)
 			draw_circle(Vector2.ZERO,2,INK)
-	var ny = round(-_state[1].y * 0.5 - 13.0) if not full_circle else (round(-r - 13.0) if keep_panel else -33)
+	var ny = round(-_state[1].y * 0.5 - 13.0) if mode == 2 else (round(-r - 14.0) if (keep_panel or mode == 1) else -33)
 	var w = floor(_font.get_string_size(_state[2]).x/2)+6
 	_bar(-w-2,ny,2*w+5,11,steel,5)
 	_bar(-w,ny+1,2*w+1,10,Color(0.075, 0.204, 0.239, 0.80) if roman else Color(0.035, 0.043, 0.055, 0.80),4)
