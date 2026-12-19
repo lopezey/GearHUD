@@ -3,6 +3,7 @@ extends Reference
 const Face = preload("res://GearHUD/hud/ActionFace.gd")
 var _faces = {}
 var _slider_themes = {}
+var _pad_flags = {}
 var _slider_theme = null
 var _generation = 0
 var _plain_font
@@ -56,6 +57,12 @@ func refresh(main, style: int, font: Font, di_on: bool, extras: bool) -> void:
 		var f = _faces[id]
 		if not is_instance_valid(f) or f.generation != _generation:
 			_release(id)
+	for id in _slider_themes.keys():
+		if not is_instance_valid(_slider_themes[id][0]):
+			_slider_themes.erase(id)
+	for id in _pad_flags.keys():
+		if not is_instance_valid(_pad_flags[id][0]):
+			_pad_flags.erase(id)
 
 
 func _face(host, original, kind, font, sibling = false):
@@ -73,7 +80,9 @@ func _face(host, original, kind, font, sibling = false):
 				host.get_parent().move_child(f, 0)
 		else:
 			host.add_child(f)
-			if kind == Face.PAD:
+			if kind == Face.PAD or kind == Face.DIAL:
+				if kind == Face.DIAL:
+					f.show_behind_parent = true
 				host.move_child(f, 0)
 		f.setup(original, kind, font, _plain_font)
 		_faces[id] = f
@@ -93,10 +102,16 @@ func _release(id) -> void:
 func clear() -> void:
 	for id in _faces.keys():
 		_release(id)
-	for sl in _slider_themes:
-		if is_instance_valid(sl):
-			sl.theme = _slider_themes[sl]
+	for id in _slider_themes:
+		var entry = _slider_themes[id]
+		if is_instance_valid(entry[0]):
+			entry[0].theme = entry[1]
 	_slider_themes.clear()
+	for id in _pad_flags:
+		var entry = _pad_flags[id]
+		if is_instance_valid(entry[0]):
+			entry[0].size_flags_horizontal = entry[1]
+	_pad_flags.clear()
 
 
 func _get_slider_theme() -> Theme:
@@ -160,27 +175,26 @@ func _extra(node, style, font) -> void:
 		if width > 0 and width <= room:
 			_face(node,node,Face.TURN,font).show_turn(style,node,false,false)
 		return
-	if node is OptionButton:
-		if not _slider_themes.has(node):
-			_slider_themes[node] = node.theme
-		var st = _get_slider_theme()
-		if node.theme != st:
-			node.theme = st
-		return
-	if node is HSlider:
-		if not _slider_themes.has(node):
-			_slider_themes[node] = node.theme
+	if node is OptionButton or node is HSlider:
+		var nid = node.get_instance_id()
+		if not _slider_themes.has(nid):
+			_slider_themes[nid] = [node, node.theme]
 		var st = _get_slider_theme()
 		if node.theme != st:
 			node.theme = st
 		return
 	if node.has_node("PlotPanel") and node.has_node("PlotPanelNub") and node.has_node("Label"):
-		_face(node, null, Face.DIAL, font, true).show_dial(node, true)
+		_face(node, null, Face.DIAL, font, false).show_dial(node, true)
 		return
 	if node.has_method("try_hide_sections") and node.has_node("PanelContainer/Buttons") and node.has_node("Label"):
 		var panel = node.get_node("PanelContainer")
 		var label = node.get_node("Label")
 		if label is Label and panel.rect_size.y >= 12:
+			var pid = panel.get_instance_id()
+			if not _pad_flags.has(pid):
+				_pad_flags[pid] = [panel, panel.size_flags_horizontal]
+			if panel.size_flags_horizontal != Control.SIZE_SHRINK_CENTER:
+				panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			_face(label,label,Face.HEADER,font).show_header(style,label.text,false,label)
 			_face(panel,panel,Face.PAD,font).show_pad(style,panel)
 		return

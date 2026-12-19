@@ -220,7 +220,8 @@ func show_dial(di, keep_panel = false) -> void:
 		_dial_label.self_modulate.a = 0.0
 	var panel = di.get_node_or_null("PlotPanel")
 	var mid = di.midpoint() if di.has_method("midpoint") else (panel.rect_size * 0.5 if panel != null else Vector2(25, 25))
-	var center = di.rect_position + (panel.rect_position if panel != null else Vector2.ZERO) + mid
+	var base = Vector2.ZERO if get_parent() == di else di.rect_position
+	var center = base + (panel.rect_position if panel != null else Vector2.ZERO) + mid
 	if position != center:
 		position = center
 	var fl = panel.get("flash") if panel != null else false
