@@ -82,9 +82,9 @@ text = "3600"
 
 [node name="Name1" type="Label" parent="."]
 margin_left = 78.0
-margin_top = 16.0
+margin_top = 18.0
 margin_right = 192.0
-margin_bottom = 30.0
+margin_bottom = 32.0
 mouse_filter = 2
 custom_colors/font_color = Color( 0.9569, 0.9451, 0.9098, 1 )
 custom_fonts/font = ExtResource( 5 )
@@ -104,9 +104,9 @@ text = "BURST!!"
 
 [node name="HpText1" type="Label" parent="."]
 margin_left = 192.0
-margin_top = 17.0
+margin_top = 18.0
 margin_right = 288.0
-margin_bottom = 28.0
+margin_bottom = 32.0
 mouse_filter = 2
 custom_colors/font_color = Color( 0.9569, 0.9451, 0.9098, 1 )
 custom_fonts/font = ExtResource( 5 )
@@ -125,9 +125,9 @@ stretch_mode = 4
 
 [node name="Name2" type="Label" parent="."]
 margin_left = 448.0
-margin_top = 16.0
+margin_top = 18.0
 margin_right = 562.0
-margin_bottom = 30.0
+margin_bottom = 32.0
 mouse_filter = 2
 custom_colors/font_color = Color( 0.9569, 0.9451, 0.9098, 1 )
 custom_fonts/font = ExtResource( 5 )
@@ -147,9 +147,9 @@ text = "BURST!!"
 
 [node name="HpText2" type="Label" parent="."]
 margin_left = 352.0
-margin_top = 17.0
+margin_top = 18.0
 margin_right = 448.0
-margin_bottom = 28.0
+margin_bottom = 32.0
 mouse_filter = 2
 custom_colors/font_color = Color( 0.9569, 0.9451, 0.9098, 1 )
 custom_fonts/font = ExtResource( 5 )
