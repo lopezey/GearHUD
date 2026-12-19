@@ -90,12 +90,13 @@ func clear():
 	queue_free()
 
 func _draw():
-	draw_rect(Rect2(222,3,190,160),INK)
-	draw_rect(Rect2(262,163,116,7),INK)
 	if compact:
+		draw_rect(Rect2(222,3,190,68),INK)
 		draw_rect(Rect2(247,65,145,104),INK)
 		draw_rect(Rect2(225,53,184,15),Color("252733"))
 		return
+	draw_rect(Rect2(222,3,190,160),INK)
+	draw_rect(Rect2(262,163,116,7),INK)
 	var index = 0
 	var clip = Rect2(scroll.rect_global_position-global_position,scroll.rect_size)
 	for row in rows.get_children():

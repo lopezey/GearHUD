@@ -170,6 +170,21 @@ func setup(owner_css):
 	for entry in _layout:
 		_fade(entry[0])
 	_fade(search.options_button)
+	_fade(search.clear_button)
+	_fade(search.show_all_button)
+	var le_theme = Theme.new()
+	le_theme.default_font = _small
+	var le_empty = StyleBoxEmpty.new()
+	le_empty.content_margin_left = 5
+	le_empty.content_margin_right = 4
+	le_theme.set_stylebox("normal", "LineEdit", le_empty)
+	le_theme.set_stylebox("focus", "LineEdit", le_empty)
+	le_theme.set_stylebox("read_only", "LineEdit", le_empty)
+	le_theme.set_color("font_color", "LineEdit", Color.white)
+	le_theme.set_color("font_color_uneditable", "LineEdit", Color("8a8e9e"))
+	le_theme.set_color("cursor_color", "LineEdit", RED)
+	le_theme.set_color("selection_color", "LineEdit", P1_WING)
+	_apply_value(search.line_edit, "theme", le_theme)
 	_apply_value(search.options_panel, "theme", _popup_themes[0])
 	var opt_bg = search.options_panel.get_node_or_null("Control/Panel")
 	if opt_bg != null:
@@ -312,9 +327,9 @@ func refresh():
 	_place(box,71,354-box.rect_size.y,70,box.rect_size.y)
 	_place(search.options_button,71,338,70,16)
 	var narrow = search.line_edit.text != ""
-	_place(search.line_edit,413,338,111 if narrow else 213,16)
+	_place(search.line_edit,414,338,108 if narrow else 210,16)
 	_place(search.clear_button,526,338,41,16)
-	_place(search.show_all_button,568,338,65,16)
+	_place(search.show_all_button,571,338,60,16)
 	if _other:
 		# YourOnlySelect animates children of the wordmark; fading just the
 		# parent leaves those children over the lower rows.
@@ -372,6 +387,14 @@ func _hint_tab(left,col):
 	_bar(hx,156,112,16,6*d,col)
 	_bar(hx+2,158,108,14,5*d,INK)
 	_text("CLICK TO CHANGE",hx+56+3*d,165,104,Color.white,false,true)
+
+func _banner_wordmark(tex,cx,cy):
+	var r = _region(tex)
+	var sc = min(132.0/max(1.0,r.size.x),20.0/max(1.0,r.size.y))
+	var sz = (r.size*sc).round()
+	var pos = (Vector2(cx,cy)-sz/2).round()
+	draw_texture_rect_region(tex,Rect2(pos+Vector2(1,1),sz),r,Color(0,0,0,0.55))
+	draw_texture_rect_region(tex,Rect2(pos,sz),r,Color.white)
 
 func _edge_label(t,x,y,rot,color):
 	_text_at(t,Vector2(x,y),rot,0,0,0,color,false)
@@ -462,6 +485,7 @@ func _draw():
 		var label = display.get_node("%CharacterLabel")
 		var shown = label.text if display.is_visible_in_tree() and display.get_node("%CharacterPortrait").is_visible_in_tree() else ""
 		var pick = css.selected_characters.get(i+1)
+		var wm = null
 		if _other:
 			# Respect the other selector's online concealment, even when a
 			# remote pick is already stored internally.
@@ -469,8 +493,15 @@ func _draw():
 			var picked = css._pick_button(i+1)
 			if is_instance_valid(picked):
 				shown = css._cc_display_name(picked)
+				if css.has_method("_cc_wordmark"):
+					wm = css._cc_wordmark(picked)
 			elif not css.singleplayer and i+1!=css.current_player:
 				shown = ""
+			elif i+1 == css.current_player and css.has_method("_cc_wordmark"):
+				for card in cards:
+					if is_instance_valid(card[0]) and (card[0].is_hovered() or card[0].has_focus()):
+						wm = css._cc_wordmark(card[0])
+						break
 		elif pick != null and shown!="":
 			picks[i] = pick.get("name","")
 		var left = i==0
@@ -481,7 +512,10 @@ func _draw():
 		_bar(0 if left else 466,172,174,24,9*d,wing)
 		_bar(178 if left else 454,172,8,24,9*d,edge)
 		_text("P"+str(i+1),16 if left else 624,184,0,Color.white,false,true)
-		_text(shown.to_upper(),96 if left else 544,184,128,Color.white,true,true)
+		if wm != null and wm[0] != null:
+			_banner_wordmark(wm[0],96 if left else 544,184)
+		else:
+			_text(shown.to_upper(),96 if left else 544,184,128,Color.white,true,true)
 		if _other and css._hints[i+1].visible:
 			_hint_tab(left,col)
 		var x = 19 if left else (531 if _other else 485)
@@ -526,3 +560,18 @@ func _draw():
 	for e in _layout:
 		_button(e[0],e[1],e[2],e[3],e[5])
 	_button(search.options_button,71,338,70,"OPTIONS")
+	if search.line_edit.is_visible_in_tree():
+		var narrow = search.line_edit.text != ""
+		var sw = 112 if narrow else 216
+		var focused = search.line_edit.has_focus()
+		var edge = side_tint(css.current_player-1) if focused else Color("414552")
+		_bar(408,338,sw,16,5,edge)
+		_bar(409,339,sw-2,14,5,Color("14161e"))
+		_bar(408,338,4,16,5,side_tint(css.current_player-1))
+		if narrow:
+			_button(search.clear_button,526,338,41,"CLEAR")
+			var all_on = search.show_all_button.pressed
+			var all_edge = side_tint(css.current_player-1) if (all_on or search.show_all_button.is_hovered()) else Color("414552")
+			_bar(571,338,60,16,5,all_edge)
+			_bar(572,339,58,14,5,P1_WING if all_on else Color("14161e"))
+			_text("ALL",603,346,56,Color.white if all_on else BONE)
