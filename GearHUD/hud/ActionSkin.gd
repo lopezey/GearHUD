@@ -5,7 +5,7 @@ var _faces = {}
 var _slider_themes = {}
 var _pad_layout = {}
 var _prepped_rows = {}
-var _slider_theme = null
+var _slider_theme_cache = {}
 var _generation = 0
 var _plain_font
 
@@ -26,7 +26,7 @@ func refresh(main, style: int, font: Font, di_on: bool, extras: bool) -> void:
 			var di = row.get_node_or_null("%DI")
 			if di != null and di.is_visible_in_tree() and di.has_node("PlotPanelNub"):
 				var dial = _face(di, di.panel, Face.DIAL, font, true)
-				dial.show_dial(di)
+				dial.show_dial(di, false, style)
 		if extras:
 			var rid = row.get_instance_id()
 			if not _prepped_rows.has(rid) and row.get("buttons") != null:
@@ -130,12 +130,14 @@ func clear() -> void:
 	_prepped_rows.clear()
 
 
-func _get_slider_theme() -> Theme:
-	if _slider_theme == null:
-		_slider_theme = Theme.new()
+func _get_slider_theme(style: int) -> Theme:
+	var roman = style == Face.ROMAN
+	var key = 1 if roman else 0
+	if not _slider_theme_cache.has(key):
+		var t = Theme.new()
 		var bg = StyleBoxFlat.new()
-		bg.bg_color = Color(0.086, 0.098, 0.141, 0.75)
-		bg.border_color = Color(0.255, 0.306, 0.353, 0.80)
+		bg.bg_color = Color(0.05, 0.11, 0.15, 0.78) if roman else Color(0.086, 0.098, 0.141, 0.75)
+		bg.border_color = Color(0.133, 0.376, 0.471, 0.85) if roman else Color(0.255, 0.306, 0.353, 0.80)
 		bg.border_width_top = 1
 		bg.border_width_bottom = 1
 		bg.border_width_left = 1
@@ -143,19 +145,19 @@ func _get_slider_theme() -> Theme:
 		bg.content_margin_top = 3
 		bg.content_margin_bottom = 3
 		var fill = StyleBoxFlat.new()
-		fill.bg_color = Color("c4182a")
+		fill.bg_color = Color("65e6ff") if roman else Color("c4182a")
 		fill.content_margin_top = 3
 		fill.content_margin_bottom = 3
 		var hi = StyleBoxFlat.new()
-		hi.bg_color = Color("ffd415")
+		hi.bg_color = Color("f4f1e8") if roman else Color("ffd415")
 		hi.content_margin_top = 3
 		hi.content_margin_bottom = 3
-		_slider_theme.set_stylebox("slider", "HSlider", bg)
-		_slider_theme.set_stylebox("grabber_area", "HSlider", fill)
-		_slider_theme.set_stylebox("grabber_area_highlight", "HSlider", hi)
+		t.set_stylebox("slider", "HSlider", bg)
+		t.set_stylebox("grabber_area", "HSlider", fill)
+		t.set_stylebox("grabber_area_highlight", "HSlider", hi)
 		var ob_n = StyleBoxFlat.new()
-		ob_n.bg_color = Color(0.08, 0.09, 0.12, 0.80)
-		ob_n.border_color = Color("414e5a")
+		ob_n.bg_color = Color(0.05, 0.11, 0.15, 0.82) if roman else Color(0.08, 0.09, 0.12, 0.80)
+		ob_n.border_color = Color("226078") if roman else Color("414e5a")
 		ob_n.border_width_top = 1
 		ob_n.border_width_bottom = 1
 		ob_n.border_width_left = 2
@@ -163,15 +165,16 @@ func _get_slider_theme() -> Theme:
 		ob_n.content_margin_left = 4
 		ob_n.content_margin_right = 4
 		var ob_h = ob_n.duplicate()
-		ob_h.bg_color = Color(0.22, 0.06, 0.09, 0.88)
-		ob_h.border_color = Color("c4182a")
-		_slider_theme.set_stylebox("normal", "OptionButton", ob_n)
-		_slider_theme.set_stylebox("hover", "OptionButton", ob_h)
-		_slider_theme.set_stylebox("focus", "OptionButton", ob_h)
-		_slider_theme.set_stylebox("pressed", "OptionButton", ob_h)
-		_slider_theme.set_stylebox("panel", "PopupMenu", ob_n)
-		_slider_theme.set_stylebox("hover", "PopupMenu", ob_h)
-	return _slider_theme
+		ob_h.bg_color = Color(0.07, 0.20, 0.24, 0.90) if roman else Color(0.22, 0.06, 0.09, 0.88)
+		ob_h.border_color = Color("65e6ff") if roman else Color("c4182a")
+		t.set_stylebox("normal", "OptionButton", ob_n)
+		t.set_stylebox("hover", "OptionButton", ob_h)
+		t.set_stylebox("focus", "OptionButton", ob_h)
+		t.set_stylebox("pressed", "OptionButton", ob_h)
+		t.set_stylebox("panel", "PopupMenu", ob_n)
+		t.set_stylebox("hover", "PopupMenu", ob_h)
+		_slider_theme_cache[key] = t
+	return _slider_theme_cache[key]
 
 
 func _prep_pads(node) -> void:
@@ -213,12 +216,12 @@ func _extra(node, style, font) -> void:
 		var nid = node.get_instance_id()
 		if not _slider_themes.has(nid):
 			_slider_themes[nid] = [node, node.theme]
-		var st = _get_slider_theme()
+		var st = _get_slider_theme(style)
 		if node.theme != st:
 			node.theme = st
 		return
 	if node.has_node("PlotPanel") and node.has_node("PlotPanelNub") and node.has_node("Label"):
-		_face(node, null, Face.DIAL, font, false).show_dial(node, true)
+		_face(node, null, Face.DIAL, font, false).show_dial(node, true, style)
 		return
 	if node.has_method("try_hide_sections") and node.has_node("PanelContainer/Buttons") and node.has_node("Label"):
 		var panel = node.get_node("PanelContainer")
