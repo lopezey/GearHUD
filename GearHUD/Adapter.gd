@@ -258,7 +258,7 @@ func _process(delta: float) -> void:
 	_update_intro(game, new_match, seeking or (not new_match and game.current_tick < _tick))
 	_game = game
 	_tick = game.current_tick
-	var astyle = int(_option("action_style", 0))
+	var astyle = int(_option("action_style", 2))
 	var extras = bool(_option("fighter_controls", true))
 	_menus.set_strip(main, astyle)
 	if astyle == 2:

@@ -21,7 +21,9 @@ func run():
 	yield(sec(2), "timeout")
 	yield(boot("Ninja","Cowboy",{"char_distance":20,"starting_meter":"3.0"}),"completed")
 	var page = main.get_node("ModOptions").menu.menus["GearHUD"]
-	print("CHK default=0 | ",page.current_values.get("action_style"))
+	print("CHK default=2 | ",page.current_values.get("action_style"))
+	_set_style(page, 0)
+	yield(sec(0.15), "timeout")
 	var row = main.get_node("%P1ActionButtons")
 	_check(row,"initial")
 	var hud = main.get_node("HudLayer/HudLayer/GearHud")

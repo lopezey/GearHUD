@@ -224,8 +224,7 @@ func apply(main, font) -> void:
 		if rematch != null:
 			_save_and_set(rematch, "theme", primary_t)
 
-	# 3. Bottom Utility Strip + Prediction/Nudge windows (follow Gear / Roman Cancel / Vanilla)
-	set_strip(main, 0)
+	# 3. Bottom Utility Strip + Prediction/Nudge windows are synced by Adapter.gd via set_strip()
 
 	# 4. Replay Controls window
 	_style_window(main.get_node_or_null("UILayer/ReplayControls"), menu_t, 5, 4)
