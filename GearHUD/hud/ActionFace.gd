@@ -25,11 +25,11 @@ func setup(original, kind, font, plain) -> void:
 	_plain = plain
 	_original = original
 	if kind == DIAL:
-		modulate.a = 0.85
+		modulate.a = 0.92
 	elif kind == PAD:
-		modulate.a = 0.85
+		modulate.a = 0.92
 	elif kind == HEADER or kind == TURN:
-		modulate.a = 0.88
+		modulate.a = 0.94
 	if original != null:
 		# Preserve inherited modulation, including last-move indicators and Hold.
 		_alpha = original.self_modulate.a
@@ -118,7 +118,7 @@ func _metal(w, h, active) -> void:
 	draw_colored_polygon(PoolVector2Array([Vector2(0,0), Vector2(w,0), Vector2(w-3,4),
 		Vector2(w,h), Vector2(0,h), Vector2(3,4)]), edge)
 	draw_colored_polygon(PoolVector2Array([Vector2(3,1), Vector2(w-3,1), Vector2(w-5,5),
-		Vector2(w-2,h-1), Vector2(2,h-1), Vector2(5,5)]), Color(0.286, 0.153, 0.106, 0.72) if active else Color(0.071, 0.098, 0.133, 0.58))
+		Vector2(w-2,h-1), Vector2(2,h-1), Vector2(5,5)]), Color(0.286, 0.153, 0.106, 0.82) if active else Color(0.02, 0.03, 0.04, 0.76))
 	for sign_ in [1,-1]:
 		draw_set_transform(Vector2(0 if sign_ == 1 else w, 0), 0, Vector2(sign_,1))
 		draw_colored_polygon(PoolVector2Array([Vector2(0,-2),Vector2(9,1),Vector2(4,2),Vector2(6,6)]),edge)
@@ -221,7 +221,7 @@ func _pad(w,h) -> void:
 	draw_colored_polygon(PoolVector2Array([Vector2(0,0),Vector2(w,0),Vector2(w,h-5),
 		Vector2(w-5,h),Vector2(5,h),Vector2(0,h-5)]),edge)
 	draw_colored_polygon(PoolVector2Array([Vector2(1,1),Vector2(w-1,1),Vector2(w-1,h-6),
-		Vector2(w-6,h-1),Vector2(6,h-1),Vector2(1,h-6)]),Color(0.063, 0.086, 0.114, 0.48))
+		Vector2(w-6,h-1),Vector2(6,h-1),Vector2(1,h-6)]),Color(0.02, 0.02, 0.03, 0.72))
 	for d in [-1,1]:
 		draw_set_transform(Vector2(w if d < 0 else 0,0),0,Vector2(d,1))
 		draw_colored_polygon(PoolVector2Array([Vector2(0,0),Vector2(13,0),Vector2(5,4),
@@ -297,7 +297,7 @@ func _dial() -> void:
 		draw_colored_polygon(_arc_seg(r - 1.0, r + 1.0, 0.0, TAU, 36), INK)
 		draw_colored_polygon(_arc_seg(r - 1.0, r, 0.0, TAU, 36), CYAN if roman else (Color("c4182a") if keep_panel else Color("266782")))
 		if not keep_panel:
-			var bg_c = Color(0.10, 0.26, 0.31, 0.52) if (roman and _state[3]) else (Color(0.05, 0.11, 0.13, 0.45) if roman else (Color(0.14, 0.20, 0.25, 0.52) if _state[3] else Color(0.06, 0.09, 0.11, 0.45)))
+			var bg_c = Color(0.06, 0.16, 0.20, 0.76) if (roman and _state[3]) else (Color(0.01, 0.03, 0.04, 0.72) if roman else (Color(0.08, 0.12, 0.15, 0.76) if _state[3] else Color(0.01, 0.015, 0.02, 0.72)))
 			draw_circle(Vector2.ZERO, r - 1.0, bg_c)
 			for i in range(8):
 				draw_set_transform(Vector2.ZERO,TAU*i/8,Vector2.ONE)
