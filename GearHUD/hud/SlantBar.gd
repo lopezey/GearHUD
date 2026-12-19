@@ -12,10 +12,12 @@ export var color = Color.yellow
 export var highlight = Color.white
 export var notch = -1.0
 export var from_left = false
+export var segments = 0
 
 var _value = 1.0
 var _lost = 0.0
 var _predicted = -1.0
+var _frame = FRAME
 
 
 # `lost` is drawn in red past the value. `predicted` shades what the turn preview
@@ -36,6 +38,12 @@ func set_tones(main: Color, light: Color) -> void:
 		update()
 
 
+func set_frame(tone: Color) -> void:
+	if tone != _frame:
+		_frame = tone
+		update()
+
+
 func _slab(x0: float, x1: float, y0: float, y1: float, tone: Color) -> void:
 	if x1 - x0 < 0.5:
 		return
@@ -47,7 +55,7 @@ func _slab(x0: float, x1: float, y0: float, y1: float, tone: Color) -> void:
 func _draw() -> void:
 	var w = size.x
 	var h = size.y
-	_slab(-2, w + 2, -2, h + 2, FRAME)
+	_slab(-2, w + 2, -2, h + 2, _frame)
 	_slab(-1, w + 1, -1, h + 1, EMPTY)
 	if from_left:
 		var x = round(w * _value)
@@ -57,10 +65,14 @@ func _draw() -> void:
 		_slab(0, x, 1, 3, highlight)
 		if _predicted >= 0.0 and _predicted < _value:
 			_slab(round(w * _predicted), x, 0, h, Color(0.77, 0.09, 0.16, 0.6))
+		if segments > 1:
+			for s in range(1, segments):
+				var sx = round(w * float(s) / float(segments))
+				_slab(sx, sx + 1, 0, h, EMPTY)
 		if notch > 0.0 and notch < 1.0:
 			var nx = round(w * notch)
 			_slab(nx - 1, nx + 2, -1, h + 1, EMPTY)
-			_slab(nx, nx + 1, -2, h + 2, FRAME)
+			_slab(nx, nx + 1, -2, h + 2, _frame)
 		return
 	var x = round(w * (1.0 - _value))
 	if _lost > _value:
@@ -69,7 +81,11 @@ func _draw() -> void:
 	_slab(x, w, 1, 3, highlight)
 	if _predicted >= 0.0 and _predicted < _value:
 		_slab(x, round(w * (1.0 - _predicted)), 0, h, Color(0.77, 0.09, 0.16, 0.6))
+	if segments > 1:
+		for s in range(1, segments):
+			var sx = round(w * float(s) / float(segments))
+			_slab(sx, sx + 1, 0, h, EMPTY)
 	if notch > 0.0 and notch < 1.0:
 		var nx = round(w * (1.0 - notch))
 		_slab(nx - 1, nx + 2, -1, h + 1, EMPTY)
-		_slab(nx, nx + 1, -2, h + 2, FRAME)
+		_slab(nx, nx + 1, -2, h + 2, _frame)

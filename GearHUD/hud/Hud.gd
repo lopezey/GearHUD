@@ -3,10 +3,18 @@ extends Control
 
 const YELLOW = [Color("ffd415"), Color("fff23a")]
 const ORANGE = [Color("ff8a1c"), Color("ffb347")]     # at 30% health or less
+const DANGER_A = [Color("e82632"), Color("ff8066")]   # low-HP danger pulse
+const DANGER_B = [Color("ff6e1c"), Color("ffc25c")]
 const ARMOR = [Color("a9c4d6"), Color("e6f3fb")]
 const SHOT_ARMOR = [Color("a98be0"), Color("d8c4ff")]
 const BLUE = [Color("1d8df5"), Color("55b8ff")]
 const BLUE_CHARGING = [Color("1b4a78"), Color("25649f")]
+const TENSION_LOW = [Color("9e2458"), Color("d95588")]
+const TENSION_READY = [Color("e02460"), Color("ff7ca8")]
+const TENSION_MAX = [Color("ff9e1b"), Color("fff266")]
+const FRAME_DEFAULT = Color("4d5d68")
+const RING_DEFAULT = Color(0.2235, 0.2627, 0.302, 1.0)
+const RING_DANGER = Color("c4182a")
 const BONE = Color("f4f1e8")
 const LOW_CLOCK = Color("ff4a38")
 const SUPER_BOTTOM = 274.0
@@ -33,6 +41,7 @@ var _last_name_color = {1: null, 2: null}
 var _last_low = null
 var _super_bottom = SUPER_BOTTOM
 var _super_y = SUPER_BOTTOM - ACTION_CLEARANCE
+var _pulse_t = 0.0
 
 
 func _ready() -> void:
@@ -48,6 +57,7 @@ func show_side(side: int, on: bool) -> void:
 
 
 func show_state(state: Dictionary, snap: bool, delta: float) -> void:
+	_pulse_t = 0.0 if snap else _pulse_t + delta
 	var sec_text = str(int(ceil(state.ticks / 60.0)))
 	if $Seconds.text != sec_text:
 		$Seconds.text = sec_text
@@ -70,16 +80,38 @@ func _show_player(side: int, p: Dictionary, combo_style: int, snap: bool, delta:
 		_trail[side] = p.trail
 	else:
 		_trail[side] = max(p.trail, _trail[side] - TRAIL_SPEED * delta)
+	var pulse = 0.5 + 0.5 * sin(_pulse_t * 6.0)
+	var danger = p.hp > 0.0 and p.hp <= 0.25 and p.armor == 0
+	var health = s.get_node("Health")
 	var tones = ORANGE if p.hp <= 0.3 else YELLOW
+	if danger:
+		tones = [DANGER_A[0].linear_interpolate(DANGER_B[0], pulse), DANGER_A[1].linear_interpolate(DANGER_B[1], pulse)]
 	if p.armor > 0:
 		tones = ARMOR if p.armor == 1 else SHOT_ARMOR
-	s.get_node("Health").set_tones(tones[0], tones[1])
-	s.get_node("Health").show_values(p.hp, _trail[side], p.predicted)
+	health.set_tones(tones[0], tones[1])
+	health.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ff3848"), 0.45 + 0.45 * pulse) if danger else FRAME_DEFAULT)
+	health.show_values(p.hp, _trail[side], p.predicted)
+	var ring_col = RING_DEFAULT.linear_interpolate(RING_DANGER, 0.5 + 0.45 * pulse) if danger else RING_DEFAULT
+	for part in ["PortraitRing", "PortraitThorn1", "PortraitThorn2", "PortraitThorn3"]:
+		var poly = s.get_node(part)
+		if poly.color != ring_col:
+			poly.color = ring_col
 	tones = BLUE if p.burst_ready else BLUE_CHARGING
 	s.get_node("Burst").visible = p.burst_enabled
 	s.get_node("Burst").set_tones(tones[0], tones[1])
 	s.get_node("Burst").show_values(1.0 if p.burst_ready else p.burst)
-	s.get_node("Super").show_values(p.super)
+	var sup = s.get_node("Super")
+	var lvl = int(clamp(p.level, 0, 9))
+	if lvl >= 9:
+		sup.set_tones(TENSION_MAX[0], TENSION_MAX[1])
+		sup.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ffd415"), 0.55 + 0.45 * pulse))
+	elif lvl >= 1:
+		sup.set_tones(TENSION_READY[0], TENSION_READY[1])
+		sup.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ff5888"), 0.3 + 0.3 * pulse))
+	else:
+		sup.set_tones(TENSION_LOW[0], TENSION_LOW[1])
+		sup.set_frame(FRAME_DEFAULT)
+	sup.show_values(p.super)
 	s.get_node("Icons").show_counts(p.cancels, p.cancels_max, p.air, p.air_max, p.air_bar)
 	get_node("BurstText%d" % side).visible = _shown[side] and p.burst_ready and p.burst_enabled
 	var hp_lbl = get_node("HpText%d" % side)

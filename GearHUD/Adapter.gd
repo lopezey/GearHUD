@@ -7,6 +7,7 @@ var _select_skin = null
 const TurnInfo = preload("res://GearHUD/hud/TurnInfo.gd")
 const RoundStart = preload("res://GearHUD/RoundStart.gd")
 const ActionSkin = preload("res://GearHUD/hud/ActionSkin.gd")
+const MenuSkin = preload("res://GearHUD/hud/MenuSkin.gd")
 const HUD = preload("res://GearHUD/hud/Hud.tscn")
 
 # Vanilla pieces this HUD replaces, per player (%d). Faded instead of hidden, because
@@ -50,6 +51,7 @@ var _restore_fighter_hud = false
 var _portraits = {}
 var _portrait_modes = {}
 var _actions = ActionSkin.new()
+var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
 var _pending_start = false
@@ -84,7 +86,10 @@ func set_enabled(on: bool) -> void:
 		for side in [1,2]:
 			_restore_portrait_mode(side)
 		_pending_start = false
+		_menus.clear()
 		_reset_turn_ui()
+	else:
+		_menus.apply(main, _hud.get_node("Ticks").get_font("font"))
 	_fade("%Timer", "modulate", on)
 	_fade("%WinLabel", "modulate", on and _ko_enabled())
 	for side in [1, 2]:
@@ -388,6 +393,7 @@ func _update_intro(game, new_match, seeking) -> void:
 	if _pending_start and new_match:
 		_pending_start = false
 		_intro = RoundStart.new()
+		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
 		game.add_child(_intro)
 	if is_instance_valid(_intro) and (not _option("round_start", true) or game.current_tick > 0):
 		_stop_intro()
