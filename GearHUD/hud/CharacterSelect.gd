@@ -8,6 +8,8 @@ const RED = Color("c4182a")
 const BLUE = Color("1d8df5")
 const GOLD = Color("ffd415")
 const ICE = Color("9fe0ff")
+const P1_WING = Color("380f18")
+const P2_WING = Color("10223d")
 const COUNT = 24
 var css
 var art
@@ -19,6 +21,8 @@ var _saved = {}
 var _bounds = {}
 var _small
 var _large
+var _banner_small
+var _banner_large
 var _arrows = []
 var _tabs = []
 const FILTERS = ["all","favorites","base","modded"]
@@ -28,13 +32,61 @@ var _other = false
 var _rules = preload("res://GearHUD/hud/MatchRules.gd").new()
 var _sides = []
 var _layout = []
+var _popup_themes = []
 
 
-func _font(size):
+func _box(bg, border = null, top = 1, left = 1, right = 1, bottom = 1, pad_x = 4, pad_y = 2):
+	var s = StyleBoxFlat.new()
+	s.bg_color = bg
+	if border != null:
+		s.border_color = border
+		s.border_width_top = top
+		s.border_width_left = left
+		s.border_width_right = right
+		s.border_width_bottom = bottom
+	s.content_margin_left = pad_x
+	s.content_margin_right = pad_x
+	s.content_margin_top = pad_y
+	s.content_margin_bottom = pad_y
+	return s
+
+func _popup_theme(accent, wing):
+	var t = Theme.new()
+	t.default_font = _small
+	var panel = _box(INK, accent, 3, 1, 1, 1, 4, 4)
+	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_stylebox("panel", "Panel", panel)
+	t.set_stylebox("panel", "PopupMenu", panel)
+	t.set_stylebox("hover", "PopupMenu", _box(wing, accent, 0, 3, 0, 0, 6, 2))
+	t.set_color("font_color", "PopupMenu", BONE)
+	t.set_color("font_color_hover", "PopupMenu", Color.white)
+	t.set_color("font_color_disabled", "PopupMenu", Color("6e7280"))
+	var btn_n = _box(Color("14161e"), Color("414552"), 1, 2, 1, 1, 6, 1)
+	var btn_h = _box(wing, accent, 1, 3, 1, 1, 6, 1)
+	var btn_p = _box(accent.darkened(0.25), Color.white, 1, 3, 1, 1, 6, 1)
+	var btn_d = _box(Color("101218"), Color("282b34"), 1, 2, 1, 1, 6, 1)
+	t.set_stylebox("normal", "Button", btn_n)
+	t.set_stylebox("hover", "Button", btn_h)
+	t.set_stylebox("focus", "Button", btn_h)
+	t.set_stylebox("pressed", "Button", btn_p)
+	t.set_stylebox("disabled", "Button", btn_d)
+	t.set_color("font_color", "Button", BONE)
+	t.set_color("font_color_hover", "Button", Color.white)
+	t.set_color("font_color_focus", "Button", Color.white)
+	t.set_color("font_color_pressed", "Button", Color.white)
+	t.set_color("font_color_disabled", "Button", Color("6e7280"))
+	t.set_stylebox("scroll", "VScrollBar", _box(INK, null, 0, 0, 0, 0, 2, 0))
+	t.set_stylebox("grabber", "VScrollBar", _box(Color("414552"), null, 0, 0, 0, 0, 2, 0))
+	t.set_stylebox("grabber_highlight", "VScrollBar", _box(accent, null, 0, 0, 0, 0, 2, 0))
+	t.set_stylebox("grabber_pressed", "VScrollBar", _box(accent, null, 0, 0, 0, 0, 2, 0))
+	return t
+
+
+func _font(size, outline = -1):
 	var f = DynamicFont.new()
 	f.font_data = preload("res://ui/PixeloidSans-Bold.ttf")
 	f.size = size
-	f.outline_size = 1 if size == 9 else 2
+	f.outline_size = (1 if size == 9 else 2) if outline < 0 else outline
 	f.outline_color = INK
 	return f
 
@@ -70,8 +122,13 @@ func setup(owner_css):
 	css.move_child(self, css.scroll_container.get_index()+1)
 	_small = preload("res://ui/default_font.tres")
 	_large = _font(18)
+	_banner_small = _font(9, 0)
+	_banner_large = _font(18, 0)
+	_popup_themes = [_popup_theme(RED, P1_WING), _popup_theme(BLUE, P2_WING)]
 	for i in [0,1]:
 		var display = css.get_node("%%P%dDisplay" % (i+1))
+		_apply_value(display.style_menu, "theme", _popup_themes[i])
+		_apply_value(display.random_menu, "theme", _popup_themes[i])
 		var s = "Left" if i == 0 else "Right"
 		var offset = art.get_node(s+"Offset")
 		var bg = offset.get_node("BackgroundPivot/Control/Background"+s)
@@ -113,6 +170,28 @@ func setup(owner_css):
 	for entry in _layout:
 		_fade(entry[0])
 	_fade(search.options_button)
+	_apply_value(search.options_panel, "theme", _popup_themes[0])
+	var opt_bg = search.options_panel.get_node_or_null("Control/Panel")
+	if opt_bg != null:
+		_apply_value(opt_bg, "modulate", Color(1, 1, 1, 0.96))
+		_apply_value(opt_bg, "margin_bottom", 4.0)
+	var formats = css.game_settings_panel_container.get_node_or_null("%GameFormats")
+	if formats != null:
+		_apply_value(formats.get_popup(), "theme", _popup_themes[0])
+	var cap = css.get_node_or_null("%TextureCapWarning")
+	if cap != null:
+		_apply_value(cap, "theme", _popup_themes[0])
+		var bar = cap.get_node_or_null("VBoxContainer/TitleBar")
+		if bar != null:
+			var tbar = Theme.new()
+			tbar.default_font = _small
+			tbar.set_stylebox("panel", "Panel", _box(RED, null, 0, 0, 0, 0, 4, 1))
+			_apply_value(bar, "theme", tbar)
+		var body = cap.get_node_or_null("VBoxContainer/Contents")
+		if body != null:
+			var tbody = _popup_theme(RED, P1_WING)
+			tbody.set_stylebox("panel", "PanelContainer", _box(INK, null, 0, 0, 0, 0, 8, 8))
+			_apply_value(body, "theme", tbody)
 	_rules.setup(css,self)
 
 func clear():
@@ -181,7 +260,7 @@ func _side(i):
 	if bg.texture == art.default_background:
 		_apply_value(bg,"stretch_mode",TextureRect.STRETCH_SCALE)
 		_apply_value(bg,"material",data[3])
-		_apply_value(bg,"modulate",Color("380f18") if i == 0 else Color("10223d"))
+		_apply_value(bg,"modulate",P1_WING if i == 0 else P2_WING)
 		_apply_value(bg.get_parent().get_node("ColorRectEdge"),"color",RED if i == 0 else BLUE)
 	elif _saved.has(bg):
 		bg.material = _saved[bg]["material"]
@@ -211,6 +290,17 @@ func _side(i):
 	_place(d.random_menu_button,x+71,199,19,16)
 	_fade(d.style_menu_button)
 	_fade(d.random_menu_button)
+	for menu in [d.style_menu, d.random_menu]:
+		if menu.visible:
+			_apply_value(menu, "theme", _popup_themes[i])
+			var items = menu.get_child(0).get_child(0) if menu.get_child_count() > 0 and menu.get_child(0).get_child_count() > 0 else null
+			if items != null:
+				var accent = side_tint(i)
+				var wing = P1_WING if i == 0 else P2_WING
+				for btn in items.get_children():
+					if btn is Button and btn.has_color_override("font_color") and not btn.has_stylebox_override("normal"):
+						btn.add_color_override("font_color", Color.white)
+						btn.add_stylebox_override("normal", _box(wing, accent, 1, 3, 1, 1, 6, 1))
 
 func refresh():
 	_rules.refresh(self)
@@ -274,15 +364,7 @@ func side_tint(i):
 	return RED if int(clamp(i,0,1)) == 0 else BLUE
 
 func _side_edge(i):
-	return GOLD if int(clamp(i,0,1)) == 0 else ICE
-
-func _ready_stamp(x,y,left):
-	var ang = -0.07 if left else 0.07
-	var k = 4 if left else -4
-	draw_set_transform(Vector2(x,y),ang,Vector2.ONE)
-	_bar(-42,-11,84,22,k,Color.white)
-	_bar(-41,-10,82,20,k,Color("262a32"))
-	_text_at("READY",Vector2(x,y),ang,2 if left else -2,0,74,Color.white,true)
+	return RED if int(clamp(i,0,1)) == 0 else BLUE
 
 func _edge_label(t,x,y,rot,color):
 	_text_at(t,Vector2(x,y),rot,0,0,0,color,false)
@@ -290,8 +372,8 @@ func _edge_label(t,x,y,rot,color):
 func _bar(x,y,w,h,k,c):
 	draw_colored_polygon(PoolVector2Array([Vector2(x+k,y),Vector2(x+w+k,y),Vector2(x+w,y+h),Vector2(x,y+h)]),c)
 
-func _text_at(t,origin,rot,x,y,limit=0,color=BONE,big=false):
-	var font = _large if big else _small
+func _text_at(t,origin,rot,x,y,limit=0,color=BONE,big=false,flat=false):
+	var font = (_banner_large if big else _banner_small) if flat else (_large if big else _small)
 	var width = font.get_string_size(t).x
 	var factor = min(1.0,limit/max(1.0,width)) if limit>0 else 1.0
 	var local = Vector2(round(x-width*factor/2),round(y+font.get_ascent()-font.get_height()/2))
@@ -300,8 +382,8 @@ func _text_at(t,origin,rot,x,y,limit=0,color=BONE,big=false):
 	draw_string(font,Vector2.ZERO,t,color)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
-func _text(t,x,y,limit=0,color=BONE,big=false):
-	_text_at(t,Vector2.ZERO,0.0,x,y,limit,color,big)
+func _text(t,x,y,limit=0,color=BONE,big=false,flat=false):
+	_text_at(t,Vector2.ZERO,0.0,x,y,limit,color,big,flat)
 
 func _button(b,x,y,w,t):
 	if not b.is_visible_in_tree():
@@ -387,14 +469,13 @@ func _draw():
 		var left = i==0
 		var d = 1 if left else -1
 		var col = side_tint(i)
+		var wing = P1_WING if left else P2_WING
 		var edge = _side_edge(i)
-		_bar(0 if left else 466,172,174,24,9*d,col)
+		_bar(0 if left else 466,172,174,24,9*d,wing)
 		_bar(178 if left else 454,172,8,24,9*d,edge)
-		_text("P"+str(i+1),16 if left else 624,184,0,Color.white)
-		_text(shown.to_upper(),96 if left else 544,184,128,Color.white,true)
-		if picks[i] != "":
-			_ready_stamp(58 if left else 582,158,left)
-		elif _other and css._hints[i+1].visible:
+		_text("P"+str(i+1),16 if left else 624,184,0,Color.white,false,true)
+		_text(shown.to_upper(),96 if left else 544,184,128,Color.white,true,true)
+		if _other and css._hints[i+1].visible:
 			_bar(5 if left else 551,149,84,17,5,INK)
 			_bar(4 if left else 550,165,84,2,5,col)
 			_text("CLICK TO CHANGE",49 if left else 594,157,80,col)
