@@ -61,7 +61,3 @@ python tests/test_in_game.py tests/ko.gd
 python tests/test_in_game.py tests/super_burst.gd
 python tests/test_in_game.py tests/hud_polish.gd
 ```
-
-## License
-
-[MIT](LICENSE)
