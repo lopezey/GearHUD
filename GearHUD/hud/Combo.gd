@@ -34,6 +34,7 @@ var _leave: SceneTreeTween
 
 var _beat_scale = 1.0
 var _bottom_y = 150.0
+var _allow_scale = true
 
 onready var _big_font = $Word.get_font("font")
 onready var _beat_font = _make_beat_font()
@@ -56,7 +57,7 @@ func _ready() -> void:
 	visible = false
 
 
-func show_combo(hits: int, damage: int, snap := false, style := 1) -> void:
+func show_combo(hits: int, damage: int, snap := false, style := 1, allow_scale := true) -> void:
 	if hits < 2:
 		if snap:
 			_stop([_slam, _swipe, _leave])
@@ -66,7 +67,7 @@ func show_combo(hits: int, damage: int, snap := false, style := 1) -> void:
 			_alive = false
 			_finish()
 		return
-	var style_changed = style != _style
+	var style_changed = style != _style or allow_scale != _allow_scale
 	var hit = hits != _hits or not _alive or style_changed
 	if not hit and damage == _damage:
 		return
@@ -74,6 +75,7 @@ func show_combo(hits: int, damage: int, snap := false, style := 1) -> void:
 	_hits = hits
 	_damage = damage
 	_style = style
+	_allow_scale = allow_scale
 	_layout(hit)
 	if fresh:
 		_alive = true
@@ -228,7 +230,7 @@ func _layout_classic(new_number: bool) -> void:
 #   and big black-with-gold-outline "Beat" stamping across the bottom when the combo ends.
 func _layout_strive(new_number: bool) -> void:
 	var text = str(_hits)
-	var growth = pow(clamp(float(_hits - 2) / 65.0, 0.0, 1.0), 0.68)
+	var growth = pow(clamp(float(_hits - 2) / 65.0, 0.0, 1.0), 0.68) if _allow_scale else 0.0
 	var sc = lerp(1.85, 6.2, growth)
 	if text.length() >= 3:
 		sc = min(sc, 4.4)

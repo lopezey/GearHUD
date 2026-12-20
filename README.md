@@ -40,7 +40,7 @@ Open **Mod Options → Gear HUD** to configure every section independently:
 
 - **Screens & Compatibility:** Character select screen, Character select style (`Strive` / `GGXX Wheel` / `Xrd Rev 2`), Restore custom fighter health bars.
 - **Match Callouts:** Round start (Versus / DUEL 1), `COUNTER!`, `COUNTER! flash brightness (%)`, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`.
-- **HUD & Controls:** Combo counter style (`Strive` / `Classic`), Side pop-up style (`Outlined text` / `Compact bands`), Frame advantage banner, and Last move nameplates.
+- **HUD & Controls:** Combo counter style (`Strive` / `Classic`), Strive combo scaling (`Always` / `Replays only` / `Off`), Side pop-up style (`Outlined text` / `Compact bands`), Frame advantage banner, and Last move nameplates.
 
 ![Gear HUD page in Mod Options](images/options.png)
 

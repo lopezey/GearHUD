@@ -85,10 +85,10 @@ func show_state(state: Dictionary, snap: bool, delta: float) -> void:
 		$Seconds.add_color_override("font_color", LOW_CLOCK if low else BONE)
 	_place_super(state, snap, delta)
 	for side in [1, 2]:
-		_show_player(side, state[side], state.get("combo_style", 0), snap, delta)
+		_show_player(side, state[side], state.get("combo_style", 0), state.get("combo_scale", true), snap, delta)
 
 
-func _show_player(side: int, p: Dictionary, combo_style: int, snap: bool, delta: float) -> void:
+func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool, snap: bool, delta: float) -> void:
 	var s = get_node("P%d" % side)
 	# The red section waits at the pre-combo value, then drains once the combo ends.
 	if snap or p.trail >= _trail[side]:
@@ -153,7 +153,7 @@ func _show_player(side: int, p: Dictionary, combo_style: int, snap: bool, delta:
 	if _last_level[side] != lvl_idx:
 		_last_level[side] = lvl_idx
 		get_node("Level%d" % side).texture = LEVEL_TEX[lvl_idx]
-	get_node("Combo%d" % side).show_combo(p.combo, p.combo_damage, snap, combo_style)
+	get_node("Combo%d" % side).show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale)
 	s.get_node("Super").position.y = _super_y
 	get_node("Level%d" % side).rect_position.y = _super_y - 9
 

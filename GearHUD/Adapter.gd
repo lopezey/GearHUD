@@ -275,7 +275,9 @@ func _process(delta: float) -> void:
 	var vw = _hud.get_viewport_rect().size.x
 	_hud.rect_position = Vector2(round(max(0.0, (vw - 640.0) * 0.5)), round(away))
 	_hud.modulate.a = clamp(1.0 + away / 80.0, 0.0, 1.0)
-	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), 1: _read(game, 1), 2: _read(game, 2)}
+	var cs_mode = int(_option("combo_scale", 0))
+	var allow_scale = cs_mode == 0 or (cs_mode == 1 and _replays.playback)
+	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), "combo_scale": allow_scale, 1: _read(game, 1), 2: _read(game, 2)}
 	# Watching a replay, or the match is over: no action buttons to sit on.
 	var no_buttons = state[1].panel_top < 0 and state[2].panel_top < 0
 	state.watching = no_buttons and ((_replays.playback and not _replays.resimulating) or game.game_finished)
