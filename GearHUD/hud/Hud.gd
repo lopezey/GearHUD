@@ -39,7 +39,7 @@ const NAME_FONT_DATA = preload("res://ui/PixeloidSans-Bold.ttf")
 var _trail = {1: 1.0, 2: 1.0}
 var _shown = {1: true, 2: true}
 var _last_level = {1: -1, 2: -1}
-var _last_name_color = {1: null, 2: null}
+var _last_name_sig = {1: null, 2: null}
 var _name_mats = {}
 var _last_low = null
 var _super_bottom = SUPER_BOTTOM
@@ -141,11 +141,14 @@ func _show_player(side: int, p: Dictionary, combo_style: int, snap: bool, delta:
 	if nmat != null:
 		var edge_x = 58.0 + 234.0 * (1.0 - clamp(p.hp, 0.0, 1.0)) + 1.5
 		var split = (edge_x - 78.0) if side == 1 else ((640.0 - edge_x) - 448.0)
-		nmat.set_shader_param("split_x", split)
 		var filled = Color(hp_tone.r * 0.44, hp_tone.g * 0.40, hp_tone.b * 0.34, 0.84)
 		var empty = p.name_color if p.name_color != null else BONE
-		nmat.set_shader_param("filled_color", filled)
-		nmat.set_shader_param("empty_color", empty)
+		var sig = [split, filled, empty]
+		if sig != _last_name_sig[side]:
+			_last_name_sig[side] = sig
+			nmat.set_shader_param("split_x", split)
+			nmat.set_shader_param("filled_color", filled)
+			nmat.set_shader_param("empty_color", empty)
 	var lvl_idx = int(clamp(p.level, 0, 9))
 	if _last_level[side] != lvl_idx:
 		_last_level[side] = lvl_idx
