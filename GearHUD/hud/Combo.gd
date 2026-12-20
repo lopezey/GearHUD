@@ -240,18 +240,7 @@ func _layout_strive(new_number: bool) -> void:
 	var margin = lerp(32.0, 14.0, growth)
 	var top_y = lerp(80.0, 30.0, growth)
 
-	var sword = _strive_word()
-	$Word.visible = sword != ""
-	if $Word.visible:
-		$Word.text = sword
-		$Word.add_font_override("font", _big_font)
-		$Word.modulate = Color(0.96, 0.95, 0.92, 0.78)
-		$Word.rect_size = Vector2.ZERO
-		var wsz = $Word.get_minimum_size()
-		var shoulder_x = (640.0 - margin - nwide * 0.55 - wsz.x * 0.5) if flip else (margin + nwide * 0.55 - wsz.x * 0.5)
-		shoulder_x = clamp(shoulder_x, 12.0, 628.0 - wsz.x)
-		$Word.rect_position = Vector2(shoulder_x, top_y + nhigh * 0.16)
-
+	$Word.visible = false
 	$Damage.visible = false
 
 	if not new_number:
