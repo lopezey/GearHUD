@@ -31,13 +31,7 @@ func _ready():
 	var popup_style = page.add_dropdown_menu("popup_style", "Side pop-up style", 0)
 	popup_style.add_item("Outlined text")
 	popup_style.add_item("Compact bands")
-	var action_style = page.add_dropdown_menu("action_style", "Action selection style", 2)
-	action_style.add_item("Gear")
-	action_style.add_item("Roman Cancel")
-	action_style.add_item("Vanilla")
 	page.add_bool("advantage", "Frame advantage banner", true)
 	page.add_bool("last_moves", "Last move nameplates", true)
-	page.add_bool("di_wheel", "DI wheel", true)
-	page.add_bool("fighter_controls", "Character-specific controls", true)
 
 	add_menu(page)

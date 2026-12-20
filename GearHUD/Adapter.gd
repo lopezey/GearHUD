@@ -6,7 +6,6 @@ const SelectSkin = preload("res://GearHUD/hud/CharacterSelect.gd")
 var _select_skin = null
 const TurnInfo = preload("res://GearHUD/hud/TurnInfo.gd")
 const RoundStart = preload("res://GearHUD/RoundStart.gd")
-const ActionSkin = preload("res://GearHUD/hud/ActionSkin.gd")
 const MenuSkin = preload("res://GearHUD/hud/MenuSkin.gd")
 const HUD = preload("res://GearHUD/hud/Hud.tscn")
 
@@ -55,14 +54,12 @@ var _hud_check = 0
 var _restore_fighter_hud = false
 var _portraits = {}
 var _portrait_modes = {}
-var _actions = ActionSkin.new()
 var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
 var _intro_hold = false
 var _intro_for = null
 var _pending_start = false
-var _lifted = false
 var _last_alpha = {}
 
 
@@ -199,7 +196,6 @@ func _exit_tree() -> void:
 		_select_skin.clear()
 		_select_skin = null
 	_menus.clear()
-	_actions.clear()
 	_stop_intro()
 
 
@@ -247,7 +243,6 @@ func _process(delta: float) -> void:
 	var seeking = _replays.resimulating
 	var new_match = game != _game
 	if new_match:
-		_actions.clear()
 		_hud.new_match()
 	if not new_match and (game.current_tick < _tick or seeking) and not _needs_snap:
 		for side in [1,2]:
@@ -258,16 +253,6 @@ func _process(delta: float) -> void:
 	_update_intro(game, new_match, seeking or (not new_match and game.current_tick < _tick))
 	_game = game
 	_tick = game.current_tick
-	var astyle = int(_option("action_style", 2))
-	var extras = bool(_option("fighter_controls", true))
-	_menus.set_strip(main, astyle)
-	if astyle == 2:
-		_set_lift(false)
-		_actions.clear()
-	else:
-		_set_lift(extras)
-		_actions.refresh(main, astyle, _hud_font,
-			bool(_option("di_wheel", true)), extras)
 	var restore = bool(_option("restore_fighter_hud", false))
 	if restore != _restore_fighter_hud or _hud_check <= 0:
 		_restore_fighter_hud = restore
@@ -475,19 +460,8 @@ func _update_intro(game, new_match, seeking) -> void:
 		_stop_intro()
 
 
-func _set_lift(on: bool) -> void:
-	if on == _lifted:
-		return
-	_lifted = on
-	for side in [1,2]:
-		var row = main.get_node("%%P%dActionButtons" % side)
-		_shift(row.get_node_or_null(WHEELS), Vector2(0, -6 if on else 6))
-
-
 func _reset_turn_ui() -> void:
 	_stop_intro()
-	_actions.clear()
-	_set_lift(false)
 	for path in ["%AdvantageLabel", "%BlockAdvantageLabel"]:
 		_fade(path, "modulate", false)
 	for side in _last_alpha.keys():

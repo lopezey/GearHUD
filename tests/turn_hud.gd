@@ -17,21 +17,14 @@ func run():
 	yield(sec(0.65),"timeout")
 	var row = main.get_node("%P1ActionButtons")
 	var hud = main.get_node("HudLayer/HudLayer/GearHud")
-	var di = row.get_node("%DI")
-	var ex = row.fighter_extra
-	var keys = ["last_moves","advantage","round_start","di_wheel","fighter_controls"]
+	var keys = ["last_moves","advantage","round_start"]
 	print("CHK ",main.get_node("ModOptions").menu.menus["GearHUD"].current_values)
-	for mode in [0,1]:
-		_set("action_style",mode)
-		yield(sec(0.25),"timeout")
-		yield(shot("live_mutant_"+str(mode)),"completed")
-		print("CHK di panel=",di.panel.self_modulate.a," juke=",ex.get_node("%JukeButton").self_modulate.a," last=",row.get_node("%LastMoveTexture").modulate.a)
-	_set("action_style",0)
+	print("CHK on last=",row.get_node("%LastMoveTexture").modulate.a)
 	for k in keys:
 		_set(k,false)
 	yield(sec(0.15),"timeout")
 	yield(shot("toggle_off"),"completed")
-	print("CHK off di panel=",di.panel.self_modulate.a," juke=",ex.get_node("%JukeButton").self_modulate.a," last=",row.get_node("%LastMoveTexture").modulate.a)
+	print("CHK off last=",row.get_node("%LastMoveTexture").modulate.a)
 	for k in keys:
 		_set(k,true)
 	yield(sec(0.2),"timeout")
