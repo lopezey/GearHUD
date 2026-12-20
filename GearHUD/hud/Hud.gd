@@ -153,4 +153,5 @@ func new_match() -> void:
 
 # kind: "super", "burst", "parry", "whiff" or "cancel"
 func popup(side: int, kind: String, text: String = "", tag: String = "", style := 0) -> void:
-	get_node("Popup%d" % side).show_kind(kind, get_node("Combo%d" % side).visible, text, tag, style)
+	var c = get_node("Combo%d" % side)
+	get_node("Popup%d" % side).show_kind(kind, c.bottom_y(), text, tag, style)

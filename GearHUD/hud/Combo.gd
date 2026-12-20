@@ -33,6 +33,7 @@ var _swipe: SceneTreeTween
 var _leave: SceneTreeTween
 
 var _beat_scale = 1.0
+var _bottom_y = 150.0
 
 onready var _big_font = $Word.get_font("font")
 onready var _beat_font = _make_beat_font()
@@ -45,6 +46,10 @@ func _make_beat_font() -> DynamicFont:
 	f.outline_color = Color("ffe678")
 	f.font_data = FONT_DATA
 	return f
+
+
+func bottom_y() -> float:
+	return _bottom_y if visible else 0.0
 
 
 func _ready() -> void:
@@ -201,6 +206,7 @@ func _layout_classic(new_number: bool) -> void:
 	$Word.rect_position = Vector2(left - 2 - $Word.get_minimum_size().x if flip else left + wide - 2, TOP + (6 if $Word.get_font("font") == _big_font else 16))
 	var end = 20 + wide + max(60, $Word.get_minimum_size().x + 6)
 	var at = TOP + 30
+	_bottom_y = at + 18.0
 	for b in [[-40, 2, RED], [6, 12, RED], [16, 20 + wide - 8, RED], [20 + wide - 4, 20 + wide + 8, YELLOW], [20 + wide + 12, end, RED], [end + 4, end + 10, RED]]:
 		var p = Polygon2D.new()
 		var pts = [Vector2(b[0], at), Vector2(b[1], at), Vector2(b[1] + 12, at + 18), Vector2(b[0] + 12, at + 18)]
@@ -283,6 +289,7 @@ func _layout_strive(new_number: bool) -> void:
 	_beat_node.rect_scale = Vector2(_beat_scale, _beat_scale)
 	_beat_node.rect_position = Vector2(-bsz.x * 0.5, nhigh * 0.5 - bsz.y * _beat_scale * 0.65)
 	$Digits.add_child(_beat_node)
+	_bottom_y = cy + nhigh * 0.5 + bsz.y * _beat_scale * 0.35
 
 	# 7 parallel `\` slanted waveform bars built once as unit quads and animated via Transform2D
 	# (zero per-frame PoolVector2Array allocation or polygon re-triangulation).

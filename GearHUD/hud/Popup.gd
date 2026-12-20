@@ -19,7 +19,7 @@ func _ready() -> void:
 	visible = false
 
 
-func show_kind(kind: String, combo_showing: bool, text_override: String = "", tag: String = "", style := 0) -> void:
+func show_kind(kind: String, combo_bottom = 0.0, text_override: String = "", tag: String = "", style := 0) -> void:
 	if visible and kind in ["whiff", "cancel"] and _kind in ["super", "burst", "parry"]:
 		return
 	clear()
@@ -30,7 +30,11 @@ func show_kind(kind: String, combo_showing: bool, text_override: String = "", ta
 	var big = not compact and kind in ["super", "burst", "parry"]
 	var font = small_font if big and small_font.get_string_size(title).x <= MAX_WIDTH else tag_font
 	var ink = Color("ffd657") if not compact else Color("f4f1e8")
-	var y = 150 if combo_showing else 106
+	var cb = 150.0 if (combo_bottom is bool and combo_bottom) else (float(combo_bottom) if not (combo_bottom is bool) else 0.0)
+	var pad = 16.0 if not tag.empty() else 6.0
+	var y = 106.0
+	if cb > 0.0:
+		y = round(cb + pad) if (cb + pad) <= 186.0 else (84.0 if not tag.empty() else 72.0)
 	var width = _place($Word, title, font, Color("c9d0d6") if kind == "whiff" else ink, y)
 	$Tag.visible = not tag.empty()
 	if $Tag.visible:
