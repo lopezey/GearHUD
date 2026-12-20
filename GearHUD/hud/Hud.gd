@@ -33,11 +33,14 @@ const LEVEL_TEX = [
 	preload("res://ui/SuperLevels/super_level9.png"),
 	preload("res://ui/SuperLevels/super_level10.png"),
 ]
+const BAR_NAME_SHADER = preload("res://GearHUD/hud/BarName.gdshader")
+const NAME_FONT_DATA = preload("res://ui/PixeloidSans-Bold.ttf")
 
 var _trail = {1: 1.0, 2: 1.0}
 var _shown = {1: true, 2: true}
 var _last_level = {1: -1, 2: -1}
 var _last_name_color = {1: null, 2: null}
+var _name_mats = {}
 var _last_low = null
 var _super_bottom = SUPER_BOTTOM
 var _super_y = SUPER_BOTTOM - ACTION_CLEARANCE
@@ -45,9 +48,21 @@ var _pulse_t = 0.0
 
 
 func _ready() -> void:
+	var nf = DynamicFont.new()
+	nf.font_data = NAME_FONT_DATA
+	nf.size = 9
+	nf.outline_size = 0
 	for side in [1, 2]:
 		var icons = get_node("P%d/Icons" % side)
 		icons.setup(side == 2, $Ticks.get_font("font"))
+		var lbl = get_node("Name%d" % side)
+		lbl.add_font_override("font", nf)
+		lbl.rect_position.y = 18.0
+		var mat = ShaderMaterial.new()
+		mat.shader = BAR_NAME_SHADER
+		mat.set_shader_param("flip", 1.0 if side == 2 else 0.0)
+		lbl.material = mat
+		_name_mats[side] = mat
 
 
 func show_side(side: int, on: bool) -> void:
@@ -89,6 +104,7 @@ func _show_player(side: int, p: Dictionary, combo_style: int, snap: bool, delta:
 	if p.armor > 0:
 		tones = ARMOR if p.armor == 1 else SHOT_ARMOR
 	health.set_tones(tones[0], tones[1])
+	var hp_tone = tones[0]
 	health.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ff3848"), 0.45 + 0.45 * pulse) if danger else FRAME_DEFAULT)
 	health.show_values(p.hp, _trail[side], p.predicted)
 	var ring_col = RING_DEFAULT.linear_interpolate(RING_DANGER, 0.5 + 0.45 * pulse) if danger else RING_DEFAULT
@@ -118,11 +134,18 @@ func _show_player(side: int, p: Dictionary, combo_style: int, snap: bool, delta:
 	if hp_lbl.text != p.hp_text:
 		hp_lbl.text = p.hp_text
 	var name_label = get_node("Name%d" % side)
-	if name_label.text != p.name:
-		name_label.text = p.name
-	if _last_name_color[side] != p.name_color:
-		_last_name_color[side] = p.name_color
-		name_label.add_color_override("font_color", p.name_color)
+	var up_name = p.name.to_upper()
+	if name_label.text != up_name:
+		name_label.text = up_name
+	var nmat = _name_mats.get(side)
+	if nmat != null:
+		var edge_x = 58.0 + 234.0 * (1.0 - clamp(p.hp, 0.0, 1.0)) + 1.5
+		var split = (edge_x - 78.0) if side == 1 else ((640.0 - edge_x) - 448.0)
+		nmat.set_shader_param("split_x", split)
+		var filled = Color(hp_tone.r * 0.44, hp_tone.g * 0.40, hp_tone.b * 0.34, 0.84)
+		var empty = p.name_color if p.name_color != null else BONE
+		nmat.set_shader_param("filled_color", filled)
+		nmat.set_shader_param("empty_color", empty)
 	var lvl_idx = int(clamp(p.level, 0, 9))
 	if _last_level[side] != lvl_idx:
 		_last_level[side] = lvl_idx
