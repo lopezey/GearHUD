@@ -25,7 +25,8 @@ var _duel_narr = Node2D.new()
 var _rock = Node2D.new()
 var _rock_glow = Node2D.new()
 var _rock_ring = Node2D.new()
-var _rock_zigs = Node2D.new()
+var _rock_zigs_a = Node2D.new()
+var _rock_zigs_b = Node2D.new()
 
 var _elapsed = 0.0
 var _p1_name = "P1"
@@ -207,21 +208,70 @@ func _build_rock_ring(root: Node2D) -> void:
 		_poly(root, _ring_poly(108.0, 93.0, a - 0.14, a + 0.14, 3), ink)
 
 
-func _build_rock_zigzags(root: Node2D) -> void:
-	# Left cyan & right magenta-pink jagged lightning zigzags flanking LET'S ROCK!
-	var l_pts = [Vector2(18, 140), Vector2(44, 166), Vector2(78, 134), Vector2(118, 164), Vector2(158, 146)]
-	var r_pts = [Vector2(622, 140), Vector2(596, 166), Vector2(562, 134), Vector2(522, 164), Vector2(482, 146)]
-	for pair in [[l_pts, Color(CYAN)], [r_pts, Color(MAGENTA)]]:
-		var pts = pair[0]
-		var col = pair[1]
-		for i in range(pts.size() - 1):
-			var p0 = pts[i]
-			var p1 = pts[i + 1]
-			var d = (p1 - p0).normalized()
-			var n = Vector2(-d.y, d.x) * 3.5
-			_poly(root, PoolVector2Array([p0 - n, p1 - n, p1 + n, p0 + n]), col)
-			var n2 = Vector2(-d.y, d.x) * 1.3
-			_poly(root, PoolVector2Array([p0 - n2, p1 - n2, p1 + n2, p0 + n2]), Color(1, 1, 1, 0.75))
+func _add_ribbon(root: Node2D, pts: Array, widths: Array, col: Color) -> void:
+	# Tapered graphic lightning/oscilloscope ribbon with sharp miters
+	var top = []
+	var bot = []
+	for i in range(pts.size()):
+		var p = pts[i]
+		var w = widths[i]
+		top.append(Vector2(p.x, p.y - w * 0.5))
+		bot.append(Vector2(p.x, p.y + w * 0.5))
+	var poly = PoolVector2Array()
+	for p in top:
+		poly.append(p)
+	for i in range(bot.size() - 1, -1, -1):
+		poly.append(bot[i])
+	_poly(root, poly, col)
+
+
+func _add_wire(root: Node2D, pts: Array, thickness: float, col: Color) -> void:
+	for i in range(pts.size() - 1):
+		var p0 = pts[i]
+		var p1 = pts[i + 1]
+		var d = (p1 - p0).normalized()
+		var n = Vector2(-d.y, d.x) * (thickness * 0.5)
+		_poly(root, PoolVector2Array([p0 - n, p1 - n, p1 + n, p0 + n]), col)
+
+
+func _build_rock_zigzags(root: Node2D, alt: bool) -> void:
+	# Strive-style tapered cyan (left) & crimson-magenta (right) electric ribbons + echo wireframes
+	var dy = -7.0 if alt else 0.0
+	var dy2 = 6.0 if alt else 0.0
+	var l_main = [
+		Vector2(-12, 168 + dy), Vector2(18, 126 - dy), Vector2(44, 184 + dy2),
+		Vector2(82, 134 + dy), Vector2(114, 174 - dy), Vector2(146, 148 + dy2), Vector2(176, 160)
+	]
+	var l_w = [12.0, 15.0, 14.0, 11.0, 8.0, 5.0, 1.5]
+	var l_wire1 = [
+		Vector2(-12, 154 + dy2), Vector2(22, 112 - dy), Vector2(48, 172 + dy),
+		Vector2(86, 124 + dy2), Vector2(118, 164 - dy), Vector2(152, 140 + dy)
+	]
+	var l_wire2 = [
+		Vector2(-8, 182 - dy), Vector2(20, 142 + dy2), Vector2(42, 198 - dy),
+		Vector2(84, 146 + dy), Vector2(112, 184 + dy2), Vector2(148, 156)
+	]
+	var r_main = []
+	var r_wire1 = []
+	var r_wire2 = []
+	for p in l_main:
+		r_main.append(Vector2(640.0 - p.x, p.y))
+	for p in l_wire1:
+		r_wire1.append(Vector2(640.0 - p.x, p.y))
+	for p in l_wire2:
+		r_wire2.append(Vector2(640.0 - p.x, p.y))
+
+	var cyan_fill = Color(0.05, 0.76, 0.72, 0.92)
+	var cyan_hi = Color(0.65, 1.0, 0.98, 0.85)
+	var mag_fill = Color(0.92, 0.10, 0.32, 0.92)
+	var mag_hi = Color(1.0, 0.62, 0.74, 0.85)
+
+	_add_ribbon(root, l_main, l_w, cyan_fill)
+	_add_wire(root, l_wire1, 1.6, cyan_hi)
+	_add_wire(root, l_wire2, 1.3, cyan_fill)
+	_add_ribbon(root, r_main, l_w, mag_fill)
+	_add_wire(root, r_wire1, 1.6, mag_hi)
+	_add_wire(root, r_wire2, 1.3, mag_fill)
 
 
 func _ready() -> void:
@@ -243,7 +293,8 @@ func _ready() -> void:
 
 	add_child(_rock)
 	_rock.add_child(_rock_glow)
-	_rock.add_child(_rock_zigs)
+	_rock.add_child(_rock_zigs_a)
+	_rock.add_child(_rock_zigs_b)
 	_rock.add_child(_rock_ring)
 
 	# --- PHASE 1: VERSUS ---
@@ -295,7 +346,9 @@ func _ready() -> void:
 	_rock_glow.position = Vector2(320, 146)
 	_poly(_rock_glow, _ring_poly(112.0, 0.0, 0.0, TAU, 28), Color(0.95, 0.35, 0.58, 0.24))
 	_poly(_rock_glow, _ring_poly(70.0, 0.0, 0.0, TAU, 24), Color(1.0, 0.85, 0.92, 0.32))
-	_build_rock_zigzags(_rock_zigs)
+	_build_rock_zigzags(_rock_zigs_a, false)
+	_build_rock_zigzags(_rock_zigs_b, true)
+	_rock_zigs_b.visible = false
 	_rock_ring.position = Vector2(320, 148)
 	_build_rock_ring(_rock_ring)
 
@@ -383,7 +436,15 @@ func _process(delta: float) -> void:
 		_rock.scale = Vector2.ONE * zoom
 		_rock.position = Vector2(320, 140) * (1.0 - zoom)
 		_rock_glow.modulate.a = clamp(1.0 - rt / 0.32, 0.0, 1.0)
-		_rock_zigs.modulate.a = min(1.0, rt * 18.0) * clamp((ROCK_END - _elapsed) / 0.22, 0.0, 1.0)
+		# Electric lightning zaps dynamically for ~0.50s then snaps out
+		var zapping = rt < 0.52
+		var zap_step = int(floor(rt / 0.045))
+		var use_b = (zap_step % 2) == 1
+		var zap_a = (0.78 if (zap_step % 3) == 2 else 1.0) * clamp((0.52 - rt) / 0.08, 0.0, 1.0)
+		_rock_zigs_a.visible = zapping and not use_b
+		_rock_zigs_b.visible = zapping and use_b
+		_rock_zigs_a.modulate.a = zap_a
+		_rock_zigs_b.modulate.a = zap_a
 		_rock_ring.scale = Vector2.ONE * (0.90 + 0.20 * min(1.0, rt / 0.45))
 		_rock_ring.rotation = rt * 0.22
 		_rock.modulate.a = min(1.0, t * 8.0) * clamp((ROCK_END - _elapsed) / 0.14, 0.0, 1.0)
