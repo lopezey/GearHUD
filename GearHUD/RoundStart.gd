@@ -27,6 +27,7 @@ var _rock_glow = Node2D.new()
 var _rock_ring = Node2D.new()
 var _rock_zigs_a = Node2D.new()
 var _rock_zigs_b = Node2D.new()
+var _rock_text = Node2D.new()
 
 var _elapsed = 0.0
 var _p1_name = "P1"
@@ -48,7 +49,7 @@ const DUEL_NUM_IN = 1.72
 const DUEL_RING_IN = 1.88
 const DUEL_END = 2.68
 const ROCK_START = 2.86
-const ROCK_END = 3.60
+const ROCK_END = 3.54
 
 
 func setup(p1: String, p2: String) -> void:
@@ -235,31 +236,31 @@ func _add_wire(root: Node2D, pts: Array, thickness: float, col: Color) -> void:
 
 
 func _build_rock_zigzags(root: Node2D, alt: bool) -> void:
-	# Strive-style tapered cyan (left) & crimson-magenta (right) electric ribbons + echo wireframes
+	# Centered at (0, 0) (placed at 320, 156) so scale.x expands outward and scale.y flattens cleanly.
 	var dy = -7.0 if alt else 0.0
 	var dy2 = 6.0 if alt else 0.0
 	var l_main = [
-		Vector2(-12, 168 + dy), Vector2(18, 126 - dy), Vector2(44, 184 + dy2),
-		Vector2(82, 134 + dy), Vector2(114, 174 - dy), Vector2(146, 148 + dy2), Vector2(176, 160)
+		Vector2(-332, 12 + dy), Vector2(-302, -30 - dy), Vector2(-276, 28 + dy2),
+		Vector2(-238, -22 + dy), Vector2(-206, 18 - dy), Vector2(-174, -8 + dy2), Vector2(-144, 4)
 	]
 	var l_w = [12.0, 15.0, 14.0, 11.0, 8.0, 5.0, 1.5]
 	var l_wire1 = [
-		Vector2(-12, 154 + dy2), Vector2(22, 112 - dy), Vector2(48, 172 + dy),
-		Vector2(86, 124 + dy2), Vector2(118, 164 - dy), Vector2(152, 140 + dy)
+		Vector2(-332, -2 + dy2), Vector2(-298, -44 - dy), Vector2(-272, 16 + dy),
+		Vector2(-234, -32 + dy2), Vector2(-202, 8 - dy), Vector2(-168, -16 + dy)
 	]
 	var l_wire2 = [
-		Vector2(-8, 182 - dy), Vector2(20, 142 + dy2), Vector2(42, 198 - dy),
-		Vector2(84, 146 + dy), Vector2(112, 184 + dy2), Vector2(148, 156)
+		Vector2(-328, 26 - dy), Vector2(-300, -14 + dy2), Vector2(-278, 42 - dy),
+		Vector2(-236, -10 + dy), Vector2(-208, 28 + dy2), Vector2(-172, 0)
 	]
 	var r_main = []
 	var r_wire1 = []
 	var r_wire2 = []
 	for p in l_main:
-		r_main.append(Vector2(640.0 - p.x, p.y))
+		r_main.append(Vector2(-p.x, p.y))
 	for p in l_wire1:
-		r_wire1.append(Vector2(640.0 - p.x, p.y))
+		r_wire1.append(Vector2(-p.x, p.y))
 	for p in l_wire2:
-		r_wire2.append(Vector2(640.0 - p.x, p.y))
+		r_wire2.append(Vector2(-p.x, p.y))
 
 	var cyan_fill = Color(0.05, 0.76, 0.72, 0.92)
 	var cyan_hi = Color(0.65, 1.0, 0.98, 0.85)
@@ -296,6 +297,7 @@ func _ready() -> void:
 	_rock.add_child(_rock_zigs_a)
 	_rock.add_child(_rock_zigs_b)
 	_rock.add_child(_rock_ring)
+	_rock.add_child(_rock_text)
 
 	# --- PHASE 1: VERSUS ---
 	_build_versus_gear()
@@ -346,17 +348,20 @@ func _ready() -> void:
 	_rock_glow.position = Vector2(320, 146)
 	_poly(_rock_glow, _ring_poly(112.0, 0.0, 0.0, TAU, 28), Color(0.95, 0.35, 0.58, 0.24))
 	_poly(_rock_glow, _ring_poly(70.0, 0.0, 0.0, TAU, 24), Color(1.0, 0.85, 0.92, 0.32))
+	_rock_zigs_a.position = Vector2(320, 156)
+	_rock_zigs_b.position = Vector2(320, 156)
 	_build_rock_zigzags(_rock_zigs_a, false)
 	_build_rock_zigzags(_rock_zigs_b, true)
 	_rock_zigs_b.visible = false
 	_rock_ring.position = Vector2(320, 148)
 	_build_rock_ring(_rock_ring)
 
-	_word(_rock, "LET'S", 36, 322, 86, PINK, 0)
-	_word(_rock, "LET'S", 36, 320, 84, "ffffff", 2)
+	_rock_text.position = Vector2(320, 140)
+	_word(_rock_text, "LET'S", 36, 2, -54, PINK, 0)
+	_word(_rock_text, "LET'S", 36, 0, -56, "ffffff", 2)
 	for sign_ in [-1, 1]:
-		var sh = _word(_rock, "ROCK!", 90, 323 + sign_ * 3, 152, PINK, 0)
-		var l = _word(_rock, "ROCK!", 90, 320 + sign_ * 3, 148, "ffffff", 3)
+		var sh = _word(_rock_text, "ROCK!", 90, 3 + sign_ * 3, 12, PINK, 0)
+		var l = _word(_rock_text, "ROCK!", 90, sign_ * 3, 8, "ffffff", 3)
 		for node in [sh, l]:
 			var mat = ShaderMaterial.new()
 			mat.shader = CUT_SHADER
@@ -431,23 +436,38 @@ func _process(delta: float) -> void:
 
 	elif _rock.visible:
 		var rt = _elapsed - ROCK_START
-		var t = min(1.0, rt / 0.10)
-		var zoom = 1.0 + 0.38 * pow(1.0 - t, 2)
-		_rock.scale = Vector2.ONE * zoom
-		_rock.position = Vector2(320, 140) * (1.0 - zoom)
-		_rock_glow.modulate.a = clamp(1.0 - rt / 0.32, 0.0, 1.0)
-		# Electric lightning zaps dynamically for ~0.50s then snaps out
-		var zapping = rt < 0.52
-		var zap_step = int(floor(rt / 0.045))
+		var dur = ROCK_END - ROCK_START
+		var exit_start = dur - 0.09
+		# 1. Initial impact slam (0..0.06s), then steady hold until exit_start (~0.59s)
+		var slam = min(1.0, rt / 0.06)
+		var impact_zoom = 1.0 + 0.24 * pow(1.0 - slam, 2)
+		_rock_glow.modulate.a = clamp(1.0 - rt / 0.22, 0.0, 1.0)
+		# 2. Cyan/magenta lightning: bursts on impact for ~0.18s, expands outward while flattening into horizontal streaks, then vanishes completely before hold
+		var zapping = rt < 0.19
+		var zp = clamp(rt / 0.19, 0.0, 1.0)
+		var zap_step = int(floor(rt / 0.04))
 		var use_b = (zap_step % 2) == 1
-		var zap_a = (0.78 if (zap_step % 3) == 2 else 1.0) * clamp((0.52 - rt) / 0.08, 0.0, 1.0)
+		var z_scale = Vector2(0.92 + 0.34 * zp, max(0.06, 1.0 - pow(zp, 1.5) * 0.94))
+		var zap_a = clamp((0.19 - rt) / 0.05, 0.0, 1.0)
 		_rock_zigs_a.visible = zapping and not use_b
 		_rock_zigs_b.visible = zapping and use_b
+		_rock_zigs_a.scale = z_scale
+		_rock_zigs_b.scale = z_scale
 		_rock_zigs_a.modulate.a = zap_a
 		_rock_zigs_b.modulate.a = zap_a
-		_rock_ring.scale = Vector2.ONE * (0.90 + 0.20 * min(1.0, rt / 0.45))
-		_rock_ring.rotation = rt * 0.22
-		_rock.modulate.a = min(1.0, t * 8.0) * clamp((ROCK_END - _elapsed) / 0.14, 0.0, 1.0)
+		# 3. Black gear ring forms quickly (0.02..0.07s), holds steady, dissolves first on exit
+		var ring_in = clamp((rt - 0.02) / 0.05, 0.0, 1.0)
+		var ring_out = clamp((exit_start + 0.03 - rt) / 0.03, 0.0, 1.0) if rt >= exit_start else 1.0
+		_rock_ring.scale = Vector2.ONE * (0.86 + 0.14 * ring_in)
+		_rock_ring.modulate.a = ring_in * ring_out
+		# 4. LET'S ROCK! text holds locked, then squashes vertically & stretches horizontally into razor-thin streaks on exit
+		if rt < exit_start:
+			_rock_text.scale = Vector2.ONE * impact_zoom
+			_rock_text.modulate.a = min(1.0, slam * 6.0)
+		else:
+			var ep = clamp((rt - exit_start) / 0.09, 0.0, 1.0)
+			_rock_text.scale = Vector2(1.0 + ep * 1.45, max(0.03, 1.0 - ep * 0.97))
+			_rock_text.modulate.a = clamp(1.0 - pow(ep, 2.0), 0.0, 1.0)
 
 	if _elapsed >= ROCK_END:
 		queue_free()
