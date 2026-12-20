@@ -1,8 +1,10 @@
 extends Node2D
-# Authentic Guilty Gear Strive-style visual-only round intro:
-#   Phase 1: Versus (P1 top-left -> center rotating gear + P2 bottom-right)
-#   Phase 2: DUEL -> distressed black ink gear ring + crimson "1" + narrator bar
-#   Phase 3: Stacked LET'S / ROCK! with fractured slash + giant black ink gear burst
+# Authentic Guilty Gear Strive 2.0 visual-only round intro:
+#   Phase 1: Versus (P1 top-left -> rotating center gear + P2 bottom-right)
+#   Phase 2: Arched DUEL + center-out narrator bar -> crimson "1" slam ->
+#            broken gear ring expands & slowly rotates clockwise -> quick fade
+#   Phase 3: Clean beat -> LET'S / ROCK! burst with cyan/magenta zigzags,
+#            radial impact glow, and expanding broken gear ring.
 # Zero input capture or match timers; all geometry is built once in _ready().
 
 var _vs = Node2D.new()
@@ -10,30 +12,42 @@ var _vs_top = Node2D.new()
 var _vs_bot = Node2D.new()
 var _vs_mid = Node2D.new()
 var _vs_gear = Node2D.new()
+
 var _duel = Node2D.new()
+var _duel_word = Node2D.new()
 var _duel_num = Node2D.new()
+var _duel_ring = Node2D.new()
+var _duel_bar_line = null
+var _duel_fin_l = Node2D.new()
+var _duel_fin_r = Node2D.new()
+var _duel_narr = Node2D.new()
+
 var _rock = Node2D.new()
+var _rock_glow = Node2D.new()
 var _rock_ring = Node2D.new()
+var _rock_zigs = Node2D.new()
+
 var _elapsed = 0.0
 var _p1_name = "P1"
 var _p2_name = "P2"
 
 const FONT_DATA = preload("res://ui/PixeloidSans-Bold.ttf")
 const CUT_SHADER = preload("res://GearHUD/cut.gdshader")
-const BONE = "f4f1e8"
 const INK = "0b0c10"
-const GOLD = "ffd415"
 const RED = "d81b2a"
 const PINK = "e03e6b"
+const CYAN = "12d8cc"
+const MAGENTA = "e81c5a"
 const P1_COLOR = "aca2ff"
 const P2_COLOR = "ff7a81"
 
-const VS_END = 1.45
-const DUEL_START = 1.55
-const DUEL_NUM_IN = 1.82
-const DUEL_END = 2.48
-const ROCK_START = 2.54
-const ROCK_END = 3.30
+const VS_END = 1.40
+const DUEL_START = 1.50
+const DUEL_NUM_IN = 1.72
+const DUEL_RING_IN = 1.88
+const DUEL_END = 2.68
+const ROCK_START = 2.86
+const ROCK_END = 3.60
 
 
 func setup(p1: String, p2: String) -> void:
@@ -105,7 +119,6 @@ func _ring_poly(r_out: float, r_in: float, start_a: float, end_a: float, steps: 
 
 
 func _shard(root, cx: float, cy: float, flip_x: float) -> void:
-	# Jagged black ink/gear fragment framing the outer corner of P1/P2 names
 	var raw = [
 		Vector2(-24, -22), Vector2(-4, -30), Vector2(8, -18),
 		Vector2(2, -6), Vector2(18, 4), Vector2(10, 18),
@@ -127,8 +140,27 @@ func _build_versus_gear() -> void:
 	_poly(_vs_gear, _ring_poly(27.0, 22.0, 3.30, 5.25, 16), Color("586070"))
 
 
+func _build_arched_duel(root: Node2D) -> void:
+	# Strive's iconic curved-baseline DUEL: outer D/L flare downward & outward, inner U/E sit higher
+	var letters = [
+		["D", -58.0, 5.0, Vector2(1.06, 1.22), -0.07],
+		["U", -19.0, -4.0, Vector2(1.00, 1.00), -0.02],
+		["E", 19.0, -4.0, Vector2(1.00, 1.00), 0.02],
+		["L", 58.0, 5.0, Vector2(1.06, 1.22), 0.07],
+	]
+	for item in letters:
+		var holder = Node2D.new()
+		holder.position = Vector2(item[1], item[2])
+		holder.scale = item[3]
+		holder.rotation = item[4]
+		root.add_child(holder)
+		# Cyan bottom halftone tint accent + crisp white display letter with dark outline
+		_word(holder, item[0], 54, 0, 2, Color("8eeaf7"), 0)
+		_word(holder, item[0], 54, 0, 0, "ffffff", 2)
+
+
 func _build_duel_ring(root: Node2D) -> void:
-	# Distressed broken gear ring behind the crimson "1" (readable on both dark & bright stages)
+	# Shattered asymmetrical gear silhouette that expands & slowly rotates clockwise behind "1"
 	var ink = Color(0.11, 0.13, 0.17, 0.94)
 	var edge = Color(0.24, 0.27, 0.34, 0.85)
 	var bleed = Color(0.48, 0.07, 0.12, 0.88)
@@ -138,12 +170,11 @@ func _build_duel_ring(root: Node2D) -> void:
 	_poly(root, _ring_poly(54.0, 39.0, 4.75, 5.95, 12), ink)
 	_poly(root, _ring_poly(53.0, 51.0, 0.35, 2.35, 18), edge)
 	_poly(root, _ring_poly(51.0, 49.0, 2.65, 4.35, 16), edge)
-	# Outer broken gear teeth
 	for a in [-2.6, -1.9, -0.45, 0.35, 1.35, 2.15, 2.9]:
 		_poly(root, _ring_poly(61.0, 49.0, a - 0.14, a + 0.14, 3), ink)
-	# Sharp ink spikes slashing through the ring
+	# Prominent 8 o'clock shard spike + upper/lower ink slashes
 	_poly(root, PoolVector2Array([
-		Vector2(-78, 18), Vector2(-36, -2), Vector2(-32, 6), Vector2(-72, 24)
+		Vector2(-82, 22), Vector2(-36, -2), Vector2(-32, 7), Vector2(-76, 28)
 	]), ink)
 	_poly(root, PoolVector2Array([
 		Vector2(28, -56), Vector2(46, -42), Vector2(36, -34), Vector2(20, -48)
@@ -151,13 +182,20 @@ func _build_duel_ring(root: Node2D) -> void:
 	_poly(root, PoolVector2Array([
 		Vector2(-18, -64), Vector2(-10, -40), Vector2(-18, -38), Vector2(-24, -60)
 	]), ink)
-	# Subtle inner gear ring
 	_poly(root, _ring_poly(31.0, 27.0, 0.1, 2.7, 16), edge)
 	_poly(root, _ring_poly(31.0, 27.0, 3.2, 5.8, 16), edge)
 
 
+func _build_finial(root: Node2D) -> void:
+	_poly(root, PoolVector2Array([
+		Vector2(-5, 0), Vector2(0, -4), Vector2(5, 0), Vector2(0, 4)
+	]), Color(RED))
+	_poly(root, PoolVector2Array([
+		Vector2(-2.5, 0), Vector2(0, -2.5), Vector2(2.5, 0), Vector2(0, 2.5)
+	]), Color.white)
+
+
 func _build_rock_ring(root: Node2D) -> void:
-	# Broken charcoal/crimson ink gear ring bursting behind LET'S ROCK! (kept clear of top HUD)
 	var ink = Color(0.11, 0.13, 0.17, 0.90)
 	var rim = Color(0.65, 0.12, 0.24, 0.72)
 	_poly(root, _ring_poly(96.0, 80.0, 0.18, 2.95, 24), ink)
@@ -167,13 +205,23 @@ func _build_rock_ring(root: Node2D) -> void:
 	for i in range(8):
 		var a = i * (TAU / 8.0) + 0.25
 		_poly(root, _ring_poly(108.0, 93.0, a - 0.14, a + 0.14, 3), ink)
-	# Side slashes (staying well below the top HUD)
-	_poly(root, PoolVector2Array([
-		Vector2(-210, -42), Vector2(-96, -24), Vector2(-102, -12), Vector2(-216, -28)
-	]), ink)
-	_poly(root, PoolVector2Array([
-		Vector2(210, -38), Vector2(96, -20), Vector2(102, -8), Vector2(216, -24)
-	]), ink)
+
+
+func _build_rock_zigzags(root: Node2D) -> void:
+	# Left cyan & right magenta-pink jagged lightning zigzags flanking LET'S ROCK!
+	var l_pts = [Vector2(18, 140), Vector2(44, 166), Vector2(78, 134), Vector2(118, 164), Vector2(158, 146)]
+	var r_pts = [Vector2(622, 140), Vector2(596, 166), Vector2(562, 134), Vector2(522, 164), Vector2(482, 146)]
+	for pair in [[l_pts, Color(CYAN)], [r_pts, Color(MAGENTA)]]:
+		var pts = pair[0]
+		var col = pair[1]
+		for i in range(pts.size() - 1):
+			var p0 = pts[i]
+			var p1 = pts[i + 1]
+			var d = (p1 - p0).normalized()
+			var n = Vector2(-d.y, d.x) * 3.5
+			_poly(root, PoolVector2Array([p0 - n, p1 - n, p1 + n, p0 + n]), col)
+			var n2 = Vector2(-d.y, d.x) * 1.3
+			_poly(root, PoolVector2Array([p0 - n2, p1 - n2, p1 + n2, p0 + n2]), Color(1, 1, 1, 0.75))
 
 
 func _ready() -> void:
@@ -184,16 +232,24 @@ func _ready() -> void:
 	_vs_mid.add_child(_vs_gear)
 	_vs.add_child(_vs_top)
 	_vs.add_child(_vs_bot)
+
 	add_child(_duel)
+	_duel.add_child(_duel_ring)
 	_duel.add_child(_duel_num)
+	_duel.add_child(_duel_word)
+	_duel.add_child(_duel_fin_l)
+	_duel.add_child(_duel_fin_r)
+	_duel.add_child(_duel_narr)
+
 	add_child(_rock)
+	_rock.add_child(_rock_glow)
+	_rock.add_child(_rock_zigs)
 	_rock.add_child(_rock_ring)
 
 	# --- PHASE 1: VERSUS ---
 	_build_versus_gear()
 	_word(_vs_mid, "Versus", 27, 320, 136, "ffffff", 2)
 
-	# Top-left P1
 	_shard(_vs_top, 30, 74, 1.0)
 	_word(_vs_top, _p1_name, 36, 32, 58, P1_COLOR, 0, 330.0, -1)
 	_word(_vs_top, _p1_name, 36, 30, 56, "ffffff", 0, 330.0, -1)
@@ -202,7 +258,6 @@ func _ready() -> void:
 	_rect(_vs_top, 86, 102, 2, 10, Color(1, 1, 1, 0.92))
 	_word(_vs_top, "YOUR INPUT BREATHES LIFE INTO THE FIGHT", 9, 94, 101, Color(1, 1, 1, 0.72), 1, 0.0, -1)
 
-	# Bottom-right P2 (kept cleanly above the DI wheel and fighter toggles)
 	_shard(_vs_bot, 610, 152, -1.0)
 	_word(_vs_bot, _p2_name, 36, 612, 136, P2_COLOR, 0, 330.0, 1)
 	_word(_vs_bot, _p2_name, 36, 610, 134, "ffffff", 0, 330.0, 1)
@@ -211,32 +266,39 @@ func _ready() -> void:
 	_rect(_vs_bot, 552, 180, 2, 10, Color(1, 1, 1, 0.92))
 	_word(_vs_bot, "BRIMMING WITH COUNTLESS POSSIBILITY", 9, 545, 179, Color(1, 1, 1, 0.72), 1, 0.0, 1)
 
-	# --- PHASE 2: DUEL -> DUEL 1 ---
+	# --- PHASE 2: DUEL -> RED "1" SLAM -> ROTATING BROKEN GEAR RING ---
+	_duel_word.position = Vector2(320, 74)
+	_build_arched_duel(_duel_word)
+
+	_duel_ring.position = Vector2(320, 152)
+	_build_duel_ring(_duel_ring)
+
 	_duel_num.position = Vector2(320, 152)
-	_build_duel_ring(_duel_num)
-	_word(_duel_num, "1", 78, 2, 2, "07080a", 0)
-	_word(_duel_num, "1", 78, 0, 0, RED, 3)
+	# Solid black 3D drop shadow + crimson "1" + distressed ink speckles across lower half
+	_word(_duel_num, "1", 80, 4, 4, "07080a", 0)
+	_word(_duel_num, "1", 80, 0, 0, RED, 3)
+	for sp in [Vector2(-6, 12), Vector2(4, 18), Vector2(-2, 24), Vector2(7, 28), Vector2(-8, 30), Vector2(1, 8)]:
+		_rect(_duel_num, sp.x, sp.y, 3, 2, Color(0.04, 0.04, 0.05, 0.80))
 
-	# Crisp stacked DUEL above the broken gear ring
-	_word(_duel, "DUEL", 54, 320, 74, Color("a8e8f8"), 0)
-	_word(_duel, "DUEL", 54, 320, 72, "ffffff", 2)
-
-	# Bottom narrator rule with ornate diamond finials
-	_rect(_duel, 188, 222, 264, 1, Color(1, 1, 1, 0.85))
-	for fx in [186, 454]:
-		_poly(_duel, PoolVector2Array([
-			Vector2(fx - 4, 222), Vector2(fx, 218), Vector2(fx + 4, 222), Vector2(fx, 226)
-		]), Color(RED))
-		_poly(_duel, PoolVector2Array([
-			Vector2(fx - 2, 222), Vector2(fx, 220), Vector2(fx + 2, 222), Vector2(fx, 224)
-		]), Color.white)
-	_word(_duel, "ARE YOU READY? THE BATTLE IS ABOUT TO START.", 9, 320, 234, Color(1, 1, 1, 0.72), 1)
-	_word(_duel, "BELIEVE IN VICTORY.", 9, 320, 245, Color(1, 1, 1, 0.62), 1)
+	# Center-out animated horizontal bar + finials + 3-line narrator text
+	_duel_bar_line = _rect(_duel, -134, 0, 268, 1, Color(1, 1, 1, 0.88))
+	_duel_bar_line.position = Vector2(320, 218)
+	_duel_fin_l.position = Vector2(320, 218)
+	_duel_fin_r.position = Vector2(320, 218)
+	_build_finial(_duel_fin_l)
+	_build_finial(_duel_fin_r)
+	_word(_duel_narr, "ARE YOU READY? THE BATTLE BEFORE YOU IS ABOUT TO START.", 9, 320, 227, Color(1, 1, 1, 0.78), 1)
+	_word(_duel_narr, "HOWEVER, THERE IS NOTHING TO FEAR... HAVE HOPE.", 9, 320, 236, Color(1, 1, 1, 0.68), 1)
+	_word(_duel_narr, "BELIEVE IN VICTORY.", 9, 320, 245, Color(1, 1, 1, 0.62), 1)
 
 	# --- PHASE 3: LET'S / ROCK! ---
+	_rock_glow.position = Vector2(320, 146)
+	_poly(_rock_glow, _ring_poly(112.0, 0.0, 0.0, TAU, 28), Color(0.95, 0.35, 0.58, 0.24))
+	_poly(_rock_glow, _ring_poly(70.0, 0.0, 0.0, TAU, 24), Color(1.0, 0.85, 0.92, 0.32))
+	_build_rock_zigzags(_rock_zigs)
 	_rock_ring.position = Vector2(320, 148)
 	_build_rock_ring(_rock_ring)
-	# Stacked smaller LET'S above massive slashed ROCK!
+
 	_word(_rock, "LET'S", 36, 322, 86, PINK, 0)
 	_word(_rock, "LET'S", 36, 320, 84, "ffffff", 2)
 	for sign_ in [-1, 1]:
@@ -253,6 +315,7 @@ func _ready() -> void:
 
 	_duel.visible = false
 	_duel_num.visible = false
+	_duel_ring.visible = false
 	_rock.visible = false
 	_process(0.0)
 
@@ -264,7 +327,6 @@ func _process(delta: float) -> void:
 	_rock.visible = _elapsed >= ROCK_START
 
 	if _vs.visible:
-		# P1 slides in immediately; Versus gear + P2 enter 0.20s later
 		var t1 = min(1.0, _elapsed / 0.16)
 		_vs_top.position.x = -round(160.0 * pow(1.0 - t1, 3))
 		_vs_top.modulate.a = min(1.0, t1 * 3.0)
@@ -279,22 +341,40 @@ func _process(delta: float) -> void:
 		_vs_mid.position = Vector2(320, 136) * (1.0 - zoom)
 		_vs_mid.modulate.a = min(1.0, tm * 3.5)
 		_vs_gear.rotation = _elapsed * 0.65
-		_vs.modulate.a = clamp((VS_END - _elapsed) / 0.12, 0.0, 1.0)
+		_vs.modulate.a = clamp((VS_END - _elapsed) / 0.10, 0.0, 1.0)
 
 	elif _duel.visible:
 		var dt = _elapsed - DUEL_START
-		var t = min(1.0, dt / 0.12)
-		var dz = 1.0 + 0.22 * pow(1.0 - t, 2)
-		_duel.scale = Vector2.ONE * dz
-		_duel.position = Vector2(320, 120) * (1.0 - dz)
-		_duel.modulate.a = min(1.0, t * 4.0) * clamp((DUEL_END - _elapsed) / 0.10, 0.0, 1.0)
+		# 1. Arched DUEL slams down slightly from oversized + bar draws outward from center
+		var tw = min(1.0, dt / 0.12)
+		var wz = 1.0 + 0.24 * pow(1.0 - tw, 3)
+		_duel_word.scale = Vector2.ONE * wz
+		_duel_word.position.y = 74.0 - 8.0 * pow(1.0 - tw, 2)
+		var tb = min(1.0, dt / 0.14)
+		var ease_b = 1.0 - pow(1.0 - tb, 3)
+		_duel_bar_line.scale.x = ease_b
+		_duel_fin_l.position.x = 320.0 - 136.0 * ease_b
+		_duel_fin_r.position.x = 320.0 + 136.0 * ease_b
+		_duel_narr.modulate.a = min(1.0, dt / 0.16)
 
+		# 2. Crimson "1" slams in alone (~12 frames after DUEL)
 		_duel_num.visible = _elapsed >= DUEL_NUM_IN
 		if _duel_num.visible:
-			var nt = min(1.0, (_elapsed - DUEL_NUM_IN) / 0.11)
-			var nz = 1.0 + 0.55 * pow(1.0 - nt, 3)
-			_duel_num.scale = Vector2.ONE * nz
-			_duel_num.modulate.a = min(1.0, nt * 4.0)
+			var nt = min(1.0, (_elapsed - DUEL_NUM_IN) / 0.10)
+			_duel_num.scale = Vector2.ONE * (1.0 + 0.45 * pow(1.0 - nt, 3))
+			_duel_num.modulate.a = min(1.0, nt * 4.5)
+
+		# 3. Broken gear ring expands radially AFTER "1" settles and rotates clockwise during hold
+		_duel_ring.visible = _elapsed >= DUEL_RING_IN
+		if _duel_ring.visible:
+			var rt = _elapsed - DUEL_RING_IN
+			var re = min(1.0, rt / 0.12)
+			_duel_ring.scale = Vector2.ONE * (0.68 + 0.32 * (1.0 - pow(1.0 - re, 3)))
+			_duel_ring.rotation = rt * 0.28
+			_duel_ring.modulate.a = min(1.0, re * 4.0)
+
+		# Crisp opacity fade-out across ~4 frames at DUEL_END
+		_duel.modulate.a = min(1.0, tw * 4.0) * clamp((DUEL_END - _elapsed) / 0.08, 0.0, 1.0)
 
 	elif _rock.visible:
 		var rt = _elapsed - ROCK_START
@@ -302,9 +382,11 @@ func _process(delta: float) -> void:
 		var zoom = 1.0 + 0.38 * pow(1.0 - t, 2)
 		_rock.scale = Vector2.ONE * zoom
 		_rock.position = Vector2(320, 140) * (1.0 - zoom)
-		_rock_ring.scale = Vector2.ONE * (0.92 + 0.18 * min(1.0, rt / 0.45))
-		_rock_ring.rotation = rt * 0.18
-		_rock.modulate.a = min(1.0, t * 4.0) * clamp((ROCK_END - _elapsed) / 0.16, 0.0, 1.0)
+		_rock_glow.modulate.a = clamp(1.0 - rt / 0.32, 0.0, 1.0)
+		_rock_zigs.modulate.a = min(1.0, rt * 18.0) * clamp((ROCK_END - _elapsed) / 0.22, 0.0, 1.0)
+		_rock_ring.scale = Vector2.ONE * (0.90 + 0.20 * min(1.0, rt / 0.45))
+		_rock_ring.rotation = rt * 0.22
+		_rock.modulate.a = min(1.0, t * 8.0) * clamp((ROCK_END - _elapsed) / 0.14, 0.0, 1.0)
 
 	if _elapsed >= ROCK_END:
 		queue_free()
