@@ -341,6 +341,10 @@ func _side(i):
 	elif _saved.has(label.get_instance_id()):
 		label.self_modulate = _saved_get(label, "self_modulate", label.self_modulate)
 	var portrait = data[8]
+	if not _other:
+		var hide_banner = portrait.is_visible_in_tree() and portrait.texture != null and portrait.modulate.a > 0.25
+		_save(banner, "self_modulate")
+		banner.self_modulate.a = 0.0 if hide_banner else 1.0
 	_place(portrait,56 if i==0 else 520,148,64,64) if style > 0 else _place(portrait,74 if i==0 else 502,54,64,64)
 	var sx = (14 if i==0 else 542) if style > 0 else (19 if i==0 else (531 if _other else 485))
 	var sy = 314 if style > 0 else 199
