@@ -324,7 +324,7 @@ func _sync_portrait(side: int) -> void:
 	# Measure the actual non-transparent artwork bounds, not the padded canvas,
 	# so modded sprites on >128px padded sheets stay crisp 1:1 instead of shrinking.
 	var tex = original.texture
-	if _portrait_art_size(tex) > 128.0:
+	if _portrait_art_size(tex) > 64.0:
 		if original.stretch_mode == TextureRect.STRETCH_KEEP_CENTERED:
 			_portrait_modes[side] = original.stretch_mode
 			original.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -340,8 +340,8 @@ func _sync_portrait(side: int) -> void:
 		copy = TextureRect.new()
 		copy.expand = true
 		copy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		copy.rect_size = Vector2(40, 40)
-		copy.rect_position = Vector2(32, 14)
+		copy.rect_size = Vector2(32, 32)
+		copy.rect_position = Vector2(36, 18)
 		copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hud.get_node("P%d" % side).add_child(copy)
 		_portraits[side] = copy
