@@ -7,6 +7,8 @@
 A Guilty Gear Strive-inspired, **100% client-side** HUD & Character Select overhaul for **Your Only Move Is HUSTLE**.  
 Built in the game's flat pixel style — safe for online play and replays.
 
+Available on **Steam Workshop** (search **Gear HUD**) or build from source below.
+
 </div>
 
 | COUNTER! | SLASH! (KO) |
@@ -43,8 +45,9 @@ Everything can be toggled or customized live under **Mod Options → Gear HUD**:
 
 ## Install
 
-### Steam Workshop
-Subscribe on Steam Workshop, enable mods in-game, and restart.
+### Steam Workshop (Recommended)
+1. Open the **Your Only Move Is HUSTLE** Steam Workshop and subscribe to **Gear HUD**.
+2. Enable mods in-game and restart.
 
 ### From Source
 ```powershell
