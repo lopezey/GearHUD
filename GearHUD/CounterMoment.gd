@@ -14,6 +14,8 @@ const LOWEST = 262.0   # keeps the word above the action buttons
 const HIGHEST = 190.0  # and below the health bars
 const LETTER_COLOR = Color(0.957, 0.945, 0.91, 1.0)
 
+# Visual shake must not consume the match's random sequence.
+var _shake_rng = RandomNumberGenerator.new()
 var _tween: SceneTreeTween
 var _from = 1.0
 var _leaving = false
@@ -96,7 +98,7 @@ func _follow_camera() -> void:
 
 
 func _shake(amount: float) -> void:
-	_word.position.x = SCREEN_CENTER + round(rand_range(-5, 5) * amount)
+	_word.position.x = SCREEN_CENTER + round(_shake_rng.randf_range(-5, 5) * amount)
 
 
 func _set_gap(width: float) -> void:

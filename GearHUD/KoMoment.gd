@@ -17,6 +17,8 @@ const BAND_COLOR = Color("c4182a")
 const EDGE_COLOR = Color("ffd415")
 const FONT_DATA = preload("res://ui/PixeloidSans-Bold.ttf")
 
+# Visual shake must not consume the match's random sequence.
+var _shake_rng = RandomNumberGenerator.new()
 var _tween: SceneTreeTween
 var _active = false
 var _banner_x = 0.0
@@ -154,7 +156,7 @@ func _add_band(x0: float, x1: float, top: float, h: float, color: Color, flip: b
 
 
 func _shake(amount: float) -> void:
-	_word.position.x = SCREEN_CENTER + round(rand_range(-5, 5) * amount)
+	_word.position.x = SCREEN_CENTER + round(_shake_rng.randf_range(-5, 5) * amount)
 
 
 func _set_gap(width: float) -> void:

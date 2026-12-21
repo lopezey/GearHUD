@@ -58,6 +58,7 @@ var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
 var _intro_hold = false
+var _intro_turn = null
 var _intro_for = null
 var _pending_start = false
 var _last_alpha = {}
@@ -428,6 +429,15 @@ func _stop_intro() -> void:
 	_intro = null
 
 
+# Spectators and network catch-up also use replay playback. Only a local
+# replay may wait for the overlay before showing the first recorded input.
+func _local_replay(game) -> bool:
+	if not _replays.playback or _replays.resimulating or not game.singleplayer or game.spectating or game.started_multiplayer:
+		return false
+	var network = get_node("/root/Network")
+	return not (network.multiplayer_active or network.relay_spectating or get_node("/root/SteamLobby").SPECTATING)
+
+
 func _update_intro(game, new_match, seeking) -> void:
 	if new_match:
 		_stop_intro()
@@ -435,26 +445,54 @@ func _update_intro(game, new_match, seeking) -> void:
 		_pending_start = false
 		_stop_intro()
 		return
-	var replay_start = _replays.playback and game.current_tick <= 2 and _intro_for != game
+	var replay_start = game.current_tick <= 2 and _intro_for != game and _local_replay(game)
+	if (_pending_start or replay_start) and not game.game_started:
+		return
 	if (_pending_start or replay_start) and bool(_option("round_start", true)) and _intro_for != game:
 		_pending_start = false
 		_intro_for = game
 		_intro = RoundStart.new()
 		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
-		_hud.add_child(_intro)
-	if is_instance_valid(_intro) and _replays.playback and not _replays.resimulating:
-		if not _intro_hold and not _global.frame_advance:
-			_intro_hold = true
-		if _intro_hold:
-			_global.frame_advance = true
-	elif _intro_hold:
+		# Entrances can slide the bars offscreen. Keep the overlay on the HUD root.
+		_hud.get_parent().add_child(_intro)
+		_intro_turn = null
+		if _local_replay(game):
+			# Let any entrance run up to the first recorded decision. Keep
+			# the existing hold for the fight so the opener stays visible.
+			for side in [1, 2]:
+				for tick in _replays.frames[side]:
+					if _intro_turn == null or tick < _intro_turn:
+						_intro_turn = tick
+	if not is_instance_valid(_intro):
 		_release_intro_hold()
-	if is_instance_valid(_intro) and (not _option("round_start", true) or (not _replays.playback and game.current_tick > 2)):
+		return
+	_intro.position.x = round(max(0.0, (_hud.get_viewport_rect().size.x - 640.0) * 0.5))
+	if not _option("round_start", true):
 		_stop_intro()
+		return
+	if _replays.playback:
+		if not _local_replay(game) or _intro_turn == null:
+			_stop_intro()
+			return
+		# Respect manual pause/resume instead of reasserting a pause every frame.
+		if _intro_hold != _global.frame_advance:
+			_intro_hold = false
+			_stop_intro()
+			return
+		if not _intro_hold and game.current_tick + 1 >= _intro_turn:
+			_intro_hold = true
+			_global.frame_advance = true
+	else:
+		_release_intro_hold()
+		if _intro_turn == null and game.is_waiting_on_player():
+			_intro_turn = game.current_tick
+		if _intro_turn != null and game.current_tick > _intro_turn:
+			_stop_intro()
 
 
 func _reset_turn_ui() -> void:
 	_stop_intro()
+	_fade("%NeutralLabel", "self_modulate", false)
 	for path in ["%AdvantageLabel", "%BlockAdvantageLabel"]:
 		_fade(path, "modulate", false)
 	for side in _last_alpha.keys():
@@ -472,6 +510,8 @@ func _advantage(path, on):
 
 
 func _update_turn_ui() -> void:
+	# UILayer updates modulate every frame for BUSY, NEUTRAL and combo text.
+	_fade("%NeutralLabel", "self_modulate", is_instance_valid(_intro))
 	var banner = bool(_option("advantage", true))
 	_info.show_advantage(_advantage("%AdvantageLabel",banner), _advantage("%BlockAdvantageLabel",banner), _hud._super_y)
 	var plates = bool(_option("last_moves", true))

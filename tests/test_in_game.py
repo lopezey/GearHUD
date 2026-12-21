@@ -90,6 +90,7 @@ def main():
     a.add_argument("script", nargs="?")
     a.add_argument("mods", nargs="*")
     a.add_argument("--gles2", action="store_true")
+    a.add_argument("--stock", action="store_true", help="omit GearHUD for baseline measurements")
     a.add_argument("--timeout", type=int, default=90)
     a.add_argument("--source", action="store_true")
     a = a.parse_args()
@@ -106,7 +107,7 @@ def main():
     shutil.rmtree(mods, ignore_errors=True)
     for d in (mods, shots, user):
         os.makedirs(d, exist_ok=True)
-    for z in [os.path.join(ROOT, "GearHUD.zip")] + a.mods:
+    for z in ([] if a.stock else [os.path.join(ROOT, "GearHUD.zip")]) + a.mods:
         shutil.copy2(z, mods)
     open(os.path.join(user, "modded.json"), "w").write('{"modsEnabled":true,"lastLaunchOk":true}')
     drive = os.path.join(BOX, "run.gd")

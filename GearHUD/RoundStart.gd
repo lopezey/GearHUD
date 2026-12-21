@@ -5,7 +5,7 @@ extends Node2D
 #            broken gear ring expands & slowly rotates clockwise -> quick fade
 #   Phase 3: Clean beat -> LET'S / ROCK! burst with cyan/magenta zigzags,
 #            radial impact glow, and expanding broken gear ring.
-# Zero input capture or match timers; all geometry is built once in _ready().
+# Build later phases during Versus, away from the first match frame.
 
 var _vs = Node2D.new()
 var _vs_top = Node2D.new()
@@ -30,19 +30,23 @@ var _rock_zigs_b = Node2D.new()
 var _rock_text = Node2D.new()
 
 var _elapsed = 0.0
+var _fonts = {}
+var _duel_built = false
+var _rock_built = false
 var _p1_name = "P1"
 var _p2_name = "P2"
 
 const FONT_DATA = preload("res://ui/PixeloidSans-Bold.ttf")
-const CUT_SHADER = preload("res://GearHUD/cut.gdshader")
 const INK = "0b0c10"
 const RED = "d81b2a"
-const PINK = "e03e6b"
 const CYAN = "12d8cc"
 const MAGENTA = "e81c5a"
 const P1_COLOR = "aca2ff"
 const P2_COLOR = "ff7a81"
 
+const VS_TOP = 97
+const VS_BOTTOM = 192
+const VS_CENTER = Vector2(320, (VS_TOP + VS_BOTTOM) * 0.5)
 const VS_END = 1.40
 const DUEL_START = 1.50
 const DUEL_NUM_IN = 1.72
@@ -73,12 +77,15 @@ func _rect(root, x, y, w, h, color) -> Polygon2D:
 
 func _word(root, caption, size, x, y, color, outline = 1, max_w = 0.0, align_mode = 0) -> Label:
 	var l = Label.new()
-	var f = DynamicFont.new()
-	f.font_data = FONT_DATA
-	f.size = size
-	f.outline_size = outline
-	f.outline_color = Color("07080a")
-	l.add_font_override("font", f)
+	var key = Vector2(size, outline)
+	if not _fonts.has(key):
+		var f = DynamicFont.new()
+		f.font_data = FONT_DATA
+		f.size = size
+		f.outline_size = outline
+		f.outline_color = Color("07080a")
+		_fonts[key] = f
+	l.add_font_override("font", _fonts[key])
 	l.add_color_override("font_color", color if color is Color else Color(color))
 	l.text = caption
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -95,18 +102,6 @@ func _word(root, caption, size, x, y, color, outline = 1, max_w = 0.0, align_mod
 	else:
 		l.rect_position = Vector2(x, y) - (sz / 2.0).floor()
 	return l
-
-
-func _gear_poly(teeth: int, r_outer: float, r_root: float) -> PoolVector2Array:
-	var pts = PoolVector2Array()
-	var step = TAU / float(teeth)
-	for i in range(teeth):
-		var a = i * step
-		pts.append(Vector2(cos(a - step * 0.24), sin(a - step * 0.24)) * r_root)
-		pts.append(Vector2(cos(a - step * 0.16), sin(a - step * 0.16)) * r_outer)
-		pts.append(Vector2(cos(a + step * 0.16), sin(a + step * 0.16)) * r_outer)
-		pts.append(Vector2(cos(a + step * 0.24), sin(a + step * 0.24)) * r_root)
-	return pts
 
 
 func _ring_poly(r_out: float, r_in: float, start_a: float, end_a: float, steps: int) -> PoolVector2Array:
@@ -133,59 +128,141 @@ func _shard(root, cx: float, cy: float, flip_x: float) -> void:
 	_poly(root, pts, Color(0.03, 0.03, 0.05, 0.90))
 
 
+# Build a black silhouette from individual sectors, with tapered broken teeth.
+func _gear(root, radius, count, broken = []):
+	var step = TAU / count
+	for i in range(count):
+		var a = i * step - PI / 2
+		var ink = Color.black
+		var sector = Node2D.new()
+		sector.rotation = a
+		root.add_child(sector)
+		var half = step * 0.505
+		var rim = _ring_poly(radius * 0.83, radius * 0.67, -half, half, 8)
+		var w = radius * sin(step * 0.24)
+		var tooth = PoolVector2Array([
+			Vector2(radius * 0.79, -w), Vector2(radius * 0.96, -w * 0.86),
+			Vector2(radius, -w * 0.59), Vector2(radius, w * 0.58),
+			Vector2(radius * 0.95, w * 0.86), Vector2(radius * 0.79, w)
+		])
+		if i in broken:
+			rim = _ring_poly(radius * 0.81, radius * 0.68, -half, half * 0.56, 7)
+			tooth = PoolVector2Array([
+				Vector2(radius * 0.72, -w), Vector2(radius * 0.92, -w * 0.57),
+				Vector2(radius * 0.89, -w * 0.27), Vector2(radius * 1.13, w * 0.24),
+				Vector2(radius * 0.84, w * 0.12), Vector2(radius * 0.72, w * 0.67)
+			])
+		_poly(sector, tooth, ink)
+		_poly(sector, rim, ink)
+		if i in broken:
+			_rect(sector, radius * 0.88, w * 0.43, 3, 2, ink)
+			_rect(sector, radius * 0.96, w * 0.72, 2, 2, ink)
+
+
 func _build_versus_gear() -> void:
-	_vs_gear.position = Vector2(320, 136)
-	_poly(_vs_gear, _gear_poly(6, 44.0, 33.0), Color("0b0c10"))
-	_poly(_vs_gear, _gear_poly(6, 42.0, 31.0), Color("262a35"))
-	_poly(_vs_gear, _ring_poly(21.0, 0.0, 0.0, TAU, 24), Color(0.05, 0.06, 0.08, 0.78))
-	_poly(_vs_gear, _ring_poly(27.0, 22.0, 0.20, 2.40, 18), Color("d93b6b"))
-	_poly(_vs_gear, _ring_poly(27.0, 22.0, 3.30, 5.25, 16), Color("586070"))
+	_vs_gear.position = VS_CENTER
+	_gear(_vs_gear, 36.0, 10, [4, 7])
+	# Only the teeth rotate. The offset initials stay upright behind Versus.
+	_word(_vs_mid, "V", 36, VS_CENTER.x - 8, VS_CENTER.y - 6, Color.black, 0)
+	_word(_vs_mid, "S", 36, VS_CENTER.x + 12, VS_CENTER.y + 6, Color.black, 0)
+	_word(_vs_mid, "Versus", 20, VS_CENTER.x + 1, VS_CENTER.y, "ffffff", 1, 62.0)
 
 
 func _build_arched_duel(root: Node2D) -> void:
-	# Strive's iconic curved-baseline DUEL: outer D/L flare downward & outward, inner U/E sit higher
+	# Shared cap line and mirrored outer tips. The D has a narrow inset.
 	var letters = [
-		["D", -58.0, 5.0, Vector2(1.06, 1.22), -0.07],
-		["U", -19.0, -4.0, Vector2(1.00, 1.00), -0.02],
-		["E", 19.0, -4.0, Vector2(1.00, 1.00), 0.02],
-		["L", 58.0, 5.0, Vector2(1.06, 1.22), 0.07],
+		[-70,-25, -36,-25, -32,-24, -29,-21, -28,-16, -28,19, -30,24,
+		 -36,28, -60,43, -73,53, -65,29, -59,24, -59,-15],
+		[-23,-25, -15,-25, -15,10, -11,8, -11,-25, -3,-25, -3,13,
+		 -16,22, -21,19, -23,15],
+		[3,-25, 23,-25, 23,-16, 11,-16, 11,-8, 24,-6, 18,0,
+		 11,-1, 11,7, 23,12, 23,22, 3,14],
+		[28,-25, 54,-25, 44,-15, 44,17, 63,25, 73,53, 60,43, 28,24]
 	]
-	for item in letters:
-		var holder = Node2D.new()
-		holder.position = Vector2(item[1], item[2])
-		holder.scale = item[3]
-		holder.rotation = item[4]
-		root.add_child(holder)
-		# Cyan bottom halftone tint accent + crisp white display letter with dark outline
-		_word(holder, item[0], 54, 0, 2, Color("8eeaf7"), 0)
-		_word(holder, item[0], 54, 0, 0, "ffffff", 2)
+	_lettering(root, letters)
+	_poly(root, PoolVector2Array([
+		Vector2(-44,-16), Vector2(-40,-16), Vector2(-38,-13),
+		Vector2(-38,17), Vector2(-44,21)
+	]), Color.black)
+
+
+func _outline_points(coords):
+	var pts = PoolVector2Array()
+	for i in range(0, coords.size(), 2):
+		pts.append(Vector2(coords[i], coords[i + 1]))
+	return pts
+
+
+func _lettering(root, letters):
+	for coords in letters:
+		var points = _outline_points(coords)
+		_poly(root, points, "050509").position = Vector2(2, 3)
+		var edge = Line2D.new()
+		edge.points = points
+		edge.add_point(points[0])
+		edge.width = 3
+		edge.default_color = Color("060609")
+		root.add_child(edge)
+		_poly(root, points, Color.white)
+
+
+func _build_rock_text(root):
+	# Two lines with a common center. The outside legs flare past the
+	# baseline while the narrow counters keep the middle letters tall.
+	_lettering(root, [
+		# LET'S
+		[-59,-98, -42,-98, -48,-92, -48,-63, -40,-63, -40,-55, -59,-55],
+		[-36,-98, -16,-98, -16,-90, -26,-90, -26,-81, -15,-81,
+		 -21,-74, -26,-74, -26,-63, -16,-63, -16,-55, -36,-55],
+		[-8,-98, 13,-98, 13,-90, 6,-90, 6,-55, -5,-55, -5,-90, -15,-90],
+		[16,-98, 25,-98, 25,-90, 18,-84, 20,-91, 16,-91],
+		[58,-92, 51,-85, 49,-85, 49,-91, 45,-92, 42,-90, 42,-85,
+		 56,-74, 59,-69, 59,-62, 56,-57, 51,-54, 39,-54, 33,-57,
+		 30,-62, 38,-70, 40,-70, 40,-64, 43,-62, 47,-62, 48,-65,
+		 48,-69, 34,-80, 31,-85, 31,-92, 35,-97, 41,-99, 51,-99],
+		# ROCK
+		[-199,-96, -115,-72, -101,-66, -90,-55, -86,-42, -86,-18,
+		 -90,-8, -102,0, -93,4, -88,13, -88,40, -99,56, -115,60,
+		 -115,17, -119,11, -127,9, -127,63, -194,100, -171,51,
+		 -166,46, -166,-52, -180,-57],
+		[-81,59, -72,48, -77,39, -79,23, -79,-19, -76,-32, -69,-42,
+		 -60,-47, -47,-49, -1,-49, -11,-37, -7,-28, -5,-14, -5,26,
+		 -8,42, -15,52, -28,58],
+		[77,-21, 48,8, 48,-25, 45,-31, 40,-32, 36,-28, 35,-20,
+		 35,32, 37,39, 42,41, 47,38, 48,33, 48,19, 78,19, 78,34,
+		 74,45, 65,54, 53,58, 32,58, 20,54, 11,46, 6,34, 5,-18,
+		 8,-31, 15,-41, 27,-47, 41,-49, 56,-47, 66,-42, 73,-33],
+		[85,-69, 114,-79, 114,-19, 131,-84, 197,-97, 171,-71,
+		 143,-7, 167,44, 193,100, 127,65, 114,16, 114,61, 78,54, 85,44]
+	])
+	# Counters, diagonal breaks and flecks are local to the word so they
+	# follow the impact zoom and horizontal exit without sliding.
+	for cut in [
+		[-127,-52, -119,-49, -114,-41, -114,-23, -118,-16, -127,-8],
+		[-47,-27, -44,-32, -39,-32, -36,-27, -36,34, -39,40, -44,40, -47,35],
+		[-174,50, -144,28, -138,27, -85,-6, -97,5, -112,13, -141,31, -165,53],
+		[-144,28, -93,39, -124,35],
+		[-80,-12, -53,13, -46,17, -27,36, -21,39, -26,40, -59,11],
+		[-61,60, -5,16, -5,19, -49,54],
+		[9,47, 43,28, 79,1, 57,21, 42,31, 12,51],
+		[85,-9, 123,17, 171,43, 167,46, 110,12, 85,-5],
+		[109,61, 157,36, 151,42, 117,61]
+	]:
+		_poly(root, _outline_points(cut), Color.black)
+	for chip in [Vector2(-148,-65), Vector2(-101,-30), Vector2(-62,-32),
+			Vector2(-18,6), Vector2(16,-14), Vector2(55,-40), Vector2(97,-29), Vector2(139,-13)]:
+		_poly(root, PoolVector2Array([Vector2(-2,-2), Vector2(1,-1),
+			Vector2(2,2), Vector2(-1,1)]), Color.black).position = chip
 
 
 func _build_duel_ring(root: Node2D) -> void:
-	# Shattered asymmetrical gear silhouette that expands & slowly rotates clockwise behind "1"
-	var ink = Color(0.11, 0.13, 0.17, 0.94)
-	var edge = Color(0.24, 0.27, 0.34, 0.85)
-	var bleed = Color(0.48, 0.07, 0.12, 0.88)
-	_poly(root, _ring_poly(55.0, 38.0, -0.85, 0.95, 14), bleed)
-	_poly(root, _ring_poly(53.0, 35.0, 0.35, 2.35, 18), ink)
-	_poly(root, _ring_poly(51.0, 37.0, 2.65, 4.35, 16), ink)
-	_poly(root, _ring_poly(54.0, 39.0, 4.75, 5.95, 12), ink)
-	_poly(root, _ring_poly(53.0, 51.0, 0.35, 2.35, 18), edge)
-	_poly(root, _ring_poly(51.0, 49.0, 2.65, 4.35, 16), edge)
-	for a in [-2.6, -1.9, -0.45, 0.35, 1.35, 2.15, 2.9]:
-		_poly(root, _ring_poly(61.0, 49.0, a - 0.14, a + 0.14, 3), ink)
-	# Prominent 8 o'clock shard spike + upper/lower ink slashes
-	_poly(root, PoolVector2Array([
-		Vector2(-82, 22), Vector2(-36, -2), Vector2(-32, 7), Vector2(-76, 28)
-	]), ink)
-	_poly(root, PoolVector2Array([
-		Vector2(28, -56), Vector2(46, -42), Vector2(36, -34), Vector2(20, -48)
-	]), ink)
-	_poly(root, PoolVector2Array([
-		Vector2(-18, -64), Vector2(-10, -40), Vector2(-18, -38), Vector2(-24, -60)
-	]), ink)
-	_poly(root, _ring_poly(31.0, 27.0, 0.1, 2.7, 16), edge)
-	_poly(root, _ring_poly(31.0, 27.0, 3.2, 5.8, 16), edge)
+	_gear(root, 65.0, 9, [0, 3, 5, 6, 8])
+	# Interrupted inner race around the number.
+	for i in range(6):
+		var a = i * TAU / 6
+		var ink = Color.black
+		_poly(root, _ring_poly(36, 30, a - 0.49, a + 0.42, 10), ink)
+		_poly(root, _ring_poly(42, 34, a - 0.20, a + 0.18, 5), ink)
 
 
 func _build_finial(root: Node2D) -> void:
@@ -198,15 +275,7 @@ func _build_finial(root: Node2D) -> void:
 
 
 func _build_rock_ring(root: Node2D) -> void:
-	var ink = Color(0.11, 0.13, 0.17, 0.90)
-	var rim = Color(0.65, 0.12, 0.24, 0.72)
-	_poly(root, _ring_poly(96.0, 80.0, 0.18, 2.95, 24), ink)
-	_poly(root, _ring_poly(98.0, 82.0, 3.35, 6.08, 24), ink)
-	_poly(root, _ring_poly(82.0, 79.0, 0.18, 2.95, 24), rim)
-	_poly(root, _ring_poly(84.0, 81.0, 3.35, 6.08, 24), rim)
-	for i in range(8):
-		var a = i * (TAU / 8.0) + 0.25
-		_poly(root, _ring_poly(108.0, 93.0, a - 0.14, a + 0.14, 3), ink)
+	_gear(root, 151.0, 10, [0, 2, 5, 8])
 
 
 func _add_ribbon(root: Node2D, pts: Array, widths: Array, col: Color) -> void:
@@ -301,25 +370,32 @@ func _ready() -> void:
 
 	# --- PHASE 1: VERSUS ---
 	_build_versus_gear()
-	_word(_vs_mid, "Versus", 27, 320, 136, "ffffff", 2)
 
 	_shard(_vs_top, 30, 74, 1.0)
-	_word(_vs_top, _p1_name, 36, 32, 58, P1_COLOR, 0, 330.0, -1)
-	_word(_vs_top, _p1_name, 36, 30, 56, "ffffff", 0, 330.0, -1)
-	_rect(_vs_top, -640, 97, 1920, 1, Color(1, 1, 1, 0.88))
+	_word(_vs_top, _p1_name, 36, 32, 58, P1_COLOR, 0, 470.0, -1)
+	_word(_vs_top, _p1_name, 36, 30, 56, "ffffff", 0, 470.0, -1)
+	_rect(_vs, -640, VS_TOP, 1920, 1, Color(1, 1, 1, 0.88))
+	_rect(_vs, -640, VS_BOTTOM, 1920, 1, Color(1, 1, 1, 0.88))
 	_word(_vs_top, "PLAYER 1", 9, 30, 101, P1_COLOR, 1, 0.0, -1)
 	_rect(_vs_top, 86, 102, 2, 10, Color(1, 1, 1, 0.92))
-	_word(_vs_top, "YOUR INPUT BREATHES LIFE INTO THE FIGHT", 9, 94, 101, Color(1, 1, 1, 0.72), 1, 0.0, -1)
+	_word(_vs_top, "YOUR INPUT BREATHES LIFE INTO THE FIGHT", 9, 94, 101, Color(1, 1, 1, 0.72), 1, 174.0, -1)
 
+	# Reserve the wheel and its entry zoom when fitting the lower name.
+	_vs_bot.position.y = VS_BOTTOM - 175
 	_shard(_vs_bot, 610, 152, -1.0)
-	_word(_vs_bot, _p2_name, 36, 612, 136, P2_COLOR, 0, 330.0, 1)
-	_word(_vs_bot, _p2_name, 36, 610, 134, "ffffff", 0, 330.0, 1)
-	_rect(_vs_bot, -640, 175, 1920, 1, Color(1, 1, 1, 0.88))
-	_word(_vs_bot, "PLAYER 2", 9, 610, 179, P2_COLOR, 1, 0.0, 1)
-	_rect(_vs_bot, 552, 180, 2, 10, Color(1, 1, 1, 0.92))
-	_word(_vs_bot, "BRIMMING WITH COUNTLESS POSSIBILITY", 9, 545, 179, Color(1, 1, 1, 0.72), 1, 0.0, 1)
+	_word(_vs_bot, _p2_name, 36, 612, 136, P2_COLOR, 0, 244.0, 1)
+	_word(_vs_bot, _p2_name, 36, 610, 134, "ffffff", 0, 244.0, 1)
+	_word(_vs_bot, "PLAYER 2", 9, 542, 179, P2_COLOR, 1, 0.0, 1)
+	_rect(_vs_bot, 484, 180, 2, 10, Color(1, 1, 1, 0.92))
+	_word(_vs_bot, "BRIMMING WITH COUNTLESS POSSIBILITY", 9, 477, 179, Color(1, 1, 1, 0.72), 1, 0.0, 1)
 
-	# --- PHASE 2: DUEL -> RED "1" SLAM -> ROTATING BROKEN GEAR RING ---
+	_duel.visible = false
+	_rock.visible = false
+	_process(0.0)
+
+
+func _prepare_duel() -> void:
+	_duel_built = true
 	_duel_word.position = Vector2(320, 74)
 	_build_arched_duel(_duel_word)
 
@@ -328,10 +404,10 @@ func _ready() -> void:
 
 	_duel_num.position = Vector2(320, 152)
 	# Solid black 3D drop shadow + crimson "1" + distressed ink speckles across lower half
-	_word(_duel_num, "1", 80, 4, 4, "07080a", 0)
-	_word(_duel_num, "1", 80, 0, 0, RED, 3)
+	_word(_duel_num, "1", 80, 9, 4, "07080a", 0)
+	_word(_duel_num, "1", 80, 5, 0, RED, 3)
 	for sp in [Vector2(-6, 12), Vector2(4, 18), Vector2(-2, 24), Vector2(7, 28), Vector2(-8, 30), Vector2(1, 8)]:
-		_rect(_duel_num, sp.x, sp.y, 3, 2, Color(0.04, 0.04, 0.05, 0.80))
+		_rect(_duel_num, sp.x + 5, sp.y, 3, 2, Color(0.04, 0.04, 0.05, 0.80))
 
 	# Center-out animated horizontal bar + finials + 3-line narrator text
 	_duel_bar_line = _rect(_duel, -134, 0, 268, 1, Color(1, 1, 1, 0.88))
@@ -344,7 +420,12 @@ func _ready() -> void:
 	_word(_duel_narr, "HOWEVER, THERE IS NOTHING TO FEAR... HAVE HOPE.", 9, 320, 236, Color(1, 1, 1, 0.68), 1)
 	_word(_duel_narr, "BELIEVE IN VICTORY.", 9, 320, 245, Color(1, 1, 1, 0.62), 1)
 
-	# --- PHASE 3: LET'S / ROCK! ---
+	_duel_num.visible = false
+	_duel_ring.visible = false
+
+
+func _prepare_rock() -> void:
+	_rock_built = true
 	_rock_glow.position = Vector2(320, 146)
 	_poly(_rock_glow, _ring_poly(112.0, 0.0, 0.0, TAU, 28), Color(0.95, 0.35, 0.58, 0.24))
 	_poly(_rock_glow, _ring_poly(70.0, 0.0, 0.0, TAU, 24), Color(1.0, 0.85, 0.92, 0.32))
@@ -353,33 +434,19 @@ func _ready() -> void:
 	_build_rock_zigzags(_rock_zigs_a, false)
 	_build_rock_zigzags(_rock_zigs_b, true)
 	_rock_zigs_b.visible = false
-	_rock_ring.position = Vector2(320, 148)
+	_rock_ring.position = Vector2(320, 154)
 	_build_rock_ring(_rock_ring)
 
-	_rock_text.position = Vector2(320, 140)
-	_word(_rock_text, "LET'S", 36, 2, -54, PINK, 0)
-	_word(_rock_text, "LET'S", 36, 0, -56, "ffffff", 2)
-	for sign_ in [-1, 1]:
-		var sh = _word(_rock_text, "ROCK!", 90, 3 + sign_ * 3, 12, PINK, 0)
-		var l = _word(_rock_text, "ROCK!", 90, sign_ * 3, 8, "ffffff", 3)
-		for node in [sh, l]:
-			var mat = ShaderMaterial.new()
-			mat.shader = CUT_SHADER
-			mat.set_shader_param("side", float(sign_))
-			mat.set_shader_param("slope", 0.12)
-			mat.set_shader_param("gap", 3.5)
-			mat.set_shader_param("start", node.rect_size.y * 0.52 + node.rect_size.x * 0.06)
-			node.material = mat
-
-	_duel.visible = false
-	_duel_num.visible = false
-	_duel_ring.visible = false
-	_rock.visible = false
-	_process(0.0)
+	_rock_text.position = Vector2(320, 154)
+	_build_rock_text(_rock_text)
 
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if not _duel_built and _elapsed >= 0.35:
+		_prepare_duel()
+	if not _rock_built and _elapsed >= 0.85:
+		_prepare_rock()
 	_vs.visible = _elapsed < VS_END
 	_duel.visible = _elapsed >= DUEL_START and _elapsed < DUEL_END
 	_rock.visible = _elapsed >= ROCK_START
@@ -394,9 +461,9 @@ func _process(delta: float) -> void:
 		_vs_bot.modulate.a = min(1.0, t2 * 3.0)
 
 		var tm = clamp((_elapsed - 0.12) / 0.16, 0.0, 1.0)
-		var zoom = 1.0 + 0.34 * pow(1.0 - tm, 2)
+		var zoom = 1.0 + 0.10 * pow(1.0 - tm, 2)
 		_vs_mid.scale = Vector2.ONE * zoom
-		_vs_mid.position = Vector2(320, 136) * (1.0 - zoom)
+		_vs_mid.position = VS_CENTER * (1.0 - zoom)
 		_vs_mid.modulate.a = min(1.0, tm * 3.5)
 		_vs_gear.rotation = _elapsed * 0.65
 		_vs.modulate.a = clamp((VS_END - _elapsed) / 0.10, 0.0, 1.0)

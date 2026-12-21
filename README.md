@@ -18,6 +18,8 @@ Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetai
 | ![SUPER](images/super.png) | ![Combo Counter](images/combo.png) |
 | **Character Select (Strive)** | **Match Intro (Versus)** |
 | ![Strive Select](images/character_select.png) | ![Versus](images/versus.png) |
+| **DUEL 1** | **LET'S ROCK!** |
+| ![DUEL 1](images/duel.png) | ![LET'S ROCK!](images/rock.png) |
 | **Character Select (GGXX Wheel)** | **Character Select (Xrd Rev 2)** |
 | ![GGXX Wheel](images/ggxx_select.png) | ![Xrd Rev 2](images/xrd_select.png) |
 
