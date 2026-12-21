@@ -1,80 +1,58 @@
 <div align="center">
 
-![Guilty Gear Hustle](images/logo.png)
+![Gear HUD](images/logo.png)
 
 # Gear HUD
 
-A Guilty Gear Strive-inspired, client-side HUD mod for **Your Only Move Is HUSTLE** (Godot 3.5.1), built in the game's own flat pixel style.
+A Guilty Gear Strive-inspired, **100% client-side** HUD & Character Select overhaul for **Your Only Move Is HUSTLE**.  
+Built in the game's flat pixel style — safe for online play and replays.
 
 </div>
 
 | COUNTER! | SLASH! (KO) |
 | :---: | :---: |
-| ![COUNTER! across the stage behind both fighters](images/counter.png) | ![SLASH! KO moment with PLAYER 1 WIN banner](images/ko.png) |
+| ![COUNTER!](images/counter.png) | ![SLASH! KO](images/ko.png) |
 | **SUPER** | **Strive Combo Counter** |
-| ![1000 CUTS super callout](images/super.png) | ![Strive-style combo counter with 7 slanted waveform bars](images/combo.png) |
-| **Character Select (Strive)** | **Pre-Match Versus Splash** |
-| ![Guilty Gear Strive Versus character select screen](images/character_select.png) | ![Strive-style pre-match Versus screen with rotating gear](images/versus.png) |
+| ![SUPER](images/super.png) | ![Combo Counter](images/combo.png) |
+| **Character Select (Strive)** | **Match Intro (Versus)** |
+| ![Strive Select](images/character_select.png) | ![Versus](images/versus.png) |
 | **Character Select (GGXX Wheel)** | **Character Select (Xrd Rev 2)** |
-| ![Guilty Gear XX radial wheel character select screen](images/ggxx_select.png) | ![Guilty Gear Xrd Rev 2 honeycomb character select screen](images/xrd_select.png) |
+| ![GGXX Wheel](images/ggxx_select.png) | ![Xrd Rev 2](images/xrd_select.png) |
 
 ## Features
 
-- **Strive-style top bar:** translucent smoky empty tracks with hollow perimeter frames, health bars tucked behind the circular portraits with **embossed split-color uppercase names** that flip from darkened bar-stamped text to bright white (or online custom username color) right at the draining health edge, a thorned center clock showing seconds and ticks, a 75% Whiff Cancel notch on the Burst bar, and a low-HP crimson danger pulse below 25% HP.
-- **Segmented Tension (Super) bars** with 4 quarter-bar notches that shift from deep rose while charging to pulsing crimson-pink at 1–8 bars and radiant gold at max meter.
-- **Three Character Select styles** (switchable live under Mod Options → Gear HUD → **Character select style**): **Strive** (default 8-column slanted grid, 24/page), **GGXX Wheel** (concentric radial wheel with center `RANDOM` core, 24/page), and **Xrd Rev 2** (interlocking 7-row 34-cell honeycomb cluster with center `? RND` hex and angled name ribbons, 34/page). All three share YOMI's P1 lavender / P2 coral-pink palette, a collapsible top-center `MATCH RULES` drawer, a Strive-styled search bar, Strive-styled style/options popups, and ultrawide centering support.
-- **Your Only Select** and **Character Codex** compatibility: Your Only Select provides portrait framing and opacity, right-click favorites, filters, custom author wordmarks on the name banners, and local click-to-change picks; Character Codex's `OPTIONS` / `PLAY!` card prompt renders in matching Strive style directly on the roster cards. Turn off **Character select screen** to use another selector's layout.
-- **Air Options and Free Cancels** sit between each portrait and Burst. Spent charges dim, counts above four use a number, and fighters with air gauges keep a fuel bar.
-- **Full-screen `COUNTER!` and KO moments:** `COUNTER!` and KO callouts (`SLASH!`, `PERFECT`, `TIME'S UP`, `DOUBLE K.O.`) render behind the fighters on the stage floor with a diagonal cut, plus a `PLAYER 1 WIN` / `PLAYER 2 WIN` banner replacing the plain win label.
-- **Side pop-ups** use Outlined text by default. Choose Compact bands for color accents. Super shows the move and level for 1.4 seconds, Burst and Parry hold for 1.2 seconds, and Free Cancel and Whiff hold for 1 second.
-- **Turn information** includes last move nameplates beneath the health bars and a frame advantage banner above the action buttons.
-- **Round start** opens with a Strive 2.0-style **Versus** screen (staggered P1/P2 nameplates, rotating center gear, corner ink shards), followed by arched **DUEL → DUEL 1** (center-out diamond-finial narrator bar, crimson `1` slam, and slowly rotating broken gear ring) and **LET'S ROCK!** (cyan/magenta tapered lightning ribbons, radial impact glow, and horizontal stretch-squash exit) — works in live matches, modded matchups, and replays.
-- **In-match menus:** Pause (`Esc`), Post-Match (`Rematch` / `Quit`), Replay Controls (`Playback`), and the In-Match Chat Box all share the same dark-ink and crimson Strive theme.
-- **Two combo counter styles:** switch between **Strive** (default — translucent game combo digits with 7 slanted waveform bars, configurable hit-count scaling under **Strive combo scaling** (`Always` / `Replays only` / `Off`), and `Beat` on combo end) and **Classic** (slashed red/yellow bands) in Mod Options.
-- **Custom health bars** are replaced by Gear HUD by default. Enable **Restore custom fighter health bars** in Mod Options to keep a fighter's own HUD on their side. The other player can still use Gear HUD.
-- **Visual only (`client_side: true`):** never writes to match state, safe for online play and replays.
+| Category | Highlights |
+| :--- | :--- |
+| **Strive Top HUD** | Translucent health bars, embossed split-color names, circular portraits, thorned clock, 75% Burst notch, low-HP pulse, and Air Options / Free Cancels |
+| **Tension Bars** | 4-notch segmented Super meters that shift color from charging to ready to max |
+| **3 Character Select Styles** | Switch live between **Strive**, **GGXX Wheel**, and **Xrd Rev 2** — with collapsible Match Rules, Strive search/popups, and ultrawide centering |
+| **Match Intro** | Animated **Versus** → arched **DUEL 1** → **LET'S ROCK!** sequence in live matches and replays |
+| **Callouts & Combos** | Full-screen **COUNTER!** and **SLASH!** KO screens, Strive & Classic combo counters (with damage/proration and Replay-only scaling), frame advantage banner, last move plates, and side pop-ups |
+| **Styled Menus** | Strive-themed Pause (`Esc`), Post-Match, Replay Controls, and In-Match Chat |
+| **Mod Compatibility** | Built-in support for **Your Only Select**, **Character Codex**, and custom fighter HUDs (`Restore custom fighter health bars`) |
 
 ## Mod Options
 
-Open **Mod Options → Gear HUD** to configure every section independently:
+Everything can be toggled or customized live under **Mod Options → Gear HUD**:
 
 - **Screens & Compatibility:** Character select screen, Character select style (`Strive` / `GGXX Wheel` / `Xrd Rev 2`), Restore custom fighter health bars.
-- **Match Callouts:** Round start (Versus / DUEL 1), `COUNTER!`, `COUNTER! flash brightness (%)`, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`.
-- **HUD & Controls:** Combo counter style (`Strive` / `Classic`), Strive combo scaling (`Always` / `Replays only` / `Off`), Side pop-up style (`Outlined text` / `Compact bands`), Frame advantage banner, and Last move nameplates.
+- **Match Callouts:** Round start, `COUNTER!` + flash brightness, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`.
+- **HUD & Controls:** Combo counter style (`Strive` / `Classic`), Strive combo scaling (`Always` / `Replays only` / `Off`), Side pop-up style (`Outlined text` / `Compact bands`), Frame advantage banner, Last move nameplates.
 
-![Gear HUD page in Mod Options](images/options.png)
+![Gear HUD in Mod Options](images/options.png)
 
 ## Install
 
-### Manual (from source)
+### Steam Workshop
+Subscribe on Steam Workshop, enable mods in-game, and restart.
 
-1. Clone or download this repository.
-2. Build `GearHUD.zip` with PowerShell (do not zip with Explorer or `Compress-Archive` — Windows backslashes make the game's mod loader skip the zip):
-
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File build_mod.ps1
-   ```
-
-3. Copy `GearHUD.zip` into your game's `mods` folder (e.g. `...\steamapps\common\YourOnlyMoveIsHUSTLE\mods\GearHUD.zip`).
-4. Enable mods in-game and restart.
-
-## Compatibility
-
-- Tested on **Your Only Move Is HUSTLE v1.11.4 hotfix 2**.
-- Safe with undo, replay playback, and custom stages.
-
-## Development & Testing
-
-`tests/test_in_game.py` builds `GearHUD.zip` and runs automated test scripts inside a sandboxed copy of the game (`.sandbox/`, ignored by git) without touching your real install or saves:
-
+### From Source
 ```powershell
-python tests/test_in_game.py tests/smoke.gd
-python tests/test_in_game.py tests/options.gd
-python tests/test_in_game.py tests/ko.gd
-python tests/test_in_game.py tests/super_burst.gd
-python tests/test_in_game.py tests/hud_polish.gd
-python tests/test_in_game.py tests/air_cancel.gd
-python tests/test_in_game.py tests/turn_hud.gd
-python tests/test_in_game.py tests/character_select.gd
-python tests/test_in_game.py tests/select_compat.gd
+powershell -NoProfile -ExecutionPolicy Bypass -File build_mod.ps1
 ```
+Copy `GearHUD.zip` into your game's `mods` folder (`...\YourOnlyMoveIsHUSTLE\mods\GearHUD.zip`) and restart. *(Use `build_mod.ps1`, not Explorer or `Compress-Archive`, so zip paths use forward slashes.)*
+
+## Compatibility & Testing
+
+- Tested on **Your Only Move Is HUSTLE v1.11.4 hotfix 3** (`client_side: true`, safe with online play, undo, replays, and custom stages).
+- Automated sandbox tests: `python tests/test_in_game.py tests/smoke.gd` (see `tests/` for all suites).
