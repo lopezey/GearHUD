@@ -20,7 +20,7 @@ var page = 0
 var pages = 1
 var cards = []
 var _saved = {}
-var _bounds = {}
+var _bounds = preload("res://GearHUD/hud/PortraitBounds.gd").new()
 var _small
 var _large
 var _banner_small
@@ -290,21 +290,8 @@ func _input(event):
 			_step(1 if event.button_index == BUTTON_WHEEL_DOWN else -1)
 			get_tree().set_input_as_handled()
 
-# Cache the visible portion of padded portrait textures without copying their pixels.
 func _region(tex):
-	if not _bounds.has(tex):
-		var r = Rect2(Vector2.ZERO,tex.get_size())
-		if not (tex is AnimatedTexture) and not (tex is ViewportTexture) and max(r.size.x,r.size.y) <= 1024:
-			var im = tex.get_data()
-			if im != null and im.get_width() > 0:
-				if im.is_compressed():
-					im.decompress()
-				if not im.is_compressed():
-					var used = im.get_used_rect()
-					if used.size.x>0 and used.size.y>0:
-						r = used
-		_bounds[tex] = r
-	return _bounds[tex]
+	return _bounds.region(tex)
 
 func _side(i):
 	var data = _sides[i]
@@ -322,7 +309,7 @@ func _side(i):
 		bg.stretch_mode = _saved_get(bg, "stretch_mode", bg.stretch_mode)
 	if banner.texture != null:
 		var size = banner.texture.get_size()
-		var r = _region(banner.texture)
+		var r = Rect2(Vector2.ZERO, size) if banner.texture is AnimatedTexture else _region(banner.texture)
 		var max_h = 178.0 if style > 0 else 160.0
 		var max_w = 164.0 if style > 0 else 198.0
 		var scale_by = min(max_h/max(1,r.size.y),max_w/max(1,r.size.x))

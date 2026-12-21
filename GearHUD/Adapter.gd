@@ -31,6 +31,7 @@ const MOVED = {
 const WHEELS = "TopRow/Panel/TopRowDataContainer"
 const WHEEL_LIFT = Vector2(0, -9)
 const LAST_MOVE_Y = 80.0
+const PORTRAIT_CENTER = Vector2(52, 34)
 
 var enabled = true setget set_enabled
 var main = null
@@ -53,8 +54,6 @@ var _nodes = {}
 var _hud_check = 0
 var _restore_fighter_hud = false
 var _portraits = {}
-var _portrait_modes = {}
-var _portrait_sizes = {}
 var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
@@ -113,7 +112,7 @@ func set_enabled(on: bool) -> void:
 	_applied = on
 	if not on:
 		for side in [1,2]:
-			_restore_portrait_mode(side)
+			_restore_portrait(side)
 		_pending_start = false
 		_menus.clear()
 		_reset_turn_ui()
@@ -237,7 +236,7 @@ func _process(delta: float) -> void:
 		_reset_turn_ui()
 		if _game != null and game == null:
 			for side in [1, 2]:
-				_restore_portrait_mode(side)
+				_restore_portrait(side)
 				_fade_side(side, false)
 			_game = null
 		_needs_snap = true
@@ -272,7 +271,7 @@ func _process(delta: float) -> void:
 		if not _custom[side]:
 			_sync_portrait(side)
 		else:
-			_restore_portrait_mode(side)
+			_restore_portrait(side)
 	# Some fighters slide the vanilla bars off the top for cutscenes. Go with them.
 	var away = clamp(_nodes["hp1"].rect_position.y, -100, 0)
 	var vw = _hud.get_viewport_rect().size.x
@@ -290,62 +289,31 @@ func _process(delta: float) -> void:
 	_needs_snap = false
 
 
-func _restore_portrait_mode(side):
-	if _portrait_modes.has(side):
-		var node = main.get_node("%%P%dPortrait" % side)
-		if node.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED:
-			node.stretch_mode = _portrait_modes[side]
-		_portrait_modes.erase(side)
+func _restore_portrait(side):
+	if _portraits.has(side):
+		_portraits[side].visible = false
 
 
-func _portrait_art_size(tex: Texture) -> float:
-	if tex == null:
-		return 0.0
-	if _portrait_sizes.has(tex):
-		return _portrait_sizes[tex]
-	var sz = float(max(tex.get_width(), tex.get_height()))
-	if sz > 64.0 and sz <= 1024.0 and not (tex is AnimatedTexture) and not (tex is ViewportTexture):
-		var im = tex.get_data()
-		if im != null and im.get_width() > 0:
-			if im.is_compressed():
-				im.decompress()
-			if not im.is_compressed():
-				var used = im.get_used_rect()
-				if used.size.x > 0 and used.size.y > 0:
-					sz = float(max(used.size.x, used.size.y))
-	_portrait_sizes[tex] = sz
-	return sz
-
-
-# Some fighters hide the game's portrait and draw their own inside the
-# health bar. Reuse the original texture and style without unhiding their node.
 func _sync_portrait(side: int) -> void:
+	# Leave the game's portrait alone, including oversized art and effects
+	# extending beyond the ring. Only replace a portrait a fighter has hidden.
 	var original = _nodes["p%d" % side]
-	# Measure the actual non-transparent artwork bounds, not the padded canvas,
-	# so modded sprites on >128px padded sheets stay crisp 1:1 instead of shrinking.
-	var tex = original.texture
-	if _portrait_art_size(tex) > 96.0:
-		if original.stretch_mode == TextureRect.STRETCH_KEEP_CENTERED:
-			_portrait_modes[side] = original.stretch_mode
-			original.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	else:
-		_restore_portrait_mode(side)
 	var missing = not original.visible or original.modulate.a == 0 or original.self_modulate.a == 0
-	var copy = _portraits.get(side)
-	if not missing:
-		if copy != null:
-			copy.visible = false
+	if not missing or original.texture == null:
+		_restore_portrait(side)
 		return
+	var copy = _portraits.get(side)
 	if copy == null:
 		copy = TextureRect.new()
 		copy.expand = true
-		copy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		copy.rect_size = Vector2(40, 40)
-		copy.rect_position = Vector2(32, 14)
+		copy.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hud.get_node("P%d" % side).add_child(copy)
 		_portraits[side] = copy
 	copy.visible = true
+	if copy.rect_size != original.rect_size:
+		copy.rect_size = original.rect_size
+		copy.rect_position = PORTRAIT_CENTER - copy.rect_size * 0.5
 	if copy.texture != original.texture:
 		copy.texture = original.texture
 	if copy.material != original.material:

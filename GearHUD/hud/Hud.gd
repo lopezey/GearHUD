@@ -56,6 +56,10 @@ func _ready() -> void:
 		var icons = get_node("P%d/Icons" % side)
 		icons.setup(side == 2, $Ticks.get_font("font"))
 		var lbl = get_node("Name%d" % side)
+		# Keep the bar behind the stock portrait, but draw its text and
+		# charge indicators above artwork that extends beyond the ring.
+		icons.z_index = 1
+		VisualServer.canvas_item_set_z_index(lbl.get_canvas_item(), 1)
 		lbl.add_font_override("font", nf)
 		lbl.rect_position.y = 18.0
 		var mat = ShaderMaterial.new()
