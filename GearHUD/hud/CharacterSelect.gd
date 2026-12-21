@@ -535,7 +535,7 @@ func _card(b,x,y,picks):
 	var icon = figure if figure != null else b.get_node_or_null("ClipContents/TextureRect")
 	if icon != null and icon.texture != null:
 		var tex = icon.texture
-		var r = Rect2(Vector2.ZERO,tex.get_size()) if figure != null else _region(tex)
+		var r = _region(tex)
 		var size = (r.size*(20.0/max(1,max(r.size.x,r.size.y)))).round()
 		var dest = Rect2((Vector2(x,y+12)-size/2).round(),size)
 		var tint = Color.white

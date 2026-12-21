@@ -125,7 +125,6 @@ func _draw():
 		if drawer:
 			return
 		draw_rect(Rect2(222,3,190,68),INK)
-		draw_rect(Rect2(247,65,145,104),INK)
 		draw_rect(Rect2(225,53,184,15),Color("252733"))
 		return
 	draw_rect(Rect2(222,3,190,160),INK)

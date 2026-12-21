@@ -240,7 +240,7 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 		var icon = figure if figure != null else b.get_node_or_null("ClipContents/TextureRect")
 		if icon != null and icon.texture != null:
 			var tex = icon.texture
-			var r = Rect2(Vector2.ZERO, tex.get_size()) if figure != null else skin._region(tex)
+			var r = skin._region(tex)
 			var sz = (r.size * (s.icon / max(1.0, max(r.size.x, r.size.y)))).round()
 			var dest = Rect2((s.pos - sz * 0.5).round(), sz)
 			var tint = Color.white if (hot or tag != "") else Color(0.72, 0.74, 0.80, 0.92)
