@@ -5,7 +5,7 @@
 # Gear HUD
 
 A Guilty Gear Strive-inspired, **100% client-side** HUD & Character Select overhaul for **Your Only Move Is HUSTLE**.  
-Built in the game's flat pixel style — safe for online play and replays.
+Built in the game's flat pixel style.
 
 Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3860118776)** or build from source below.
 
