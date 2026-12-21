@@ -86,6 +86,8 @@ func start(new_main) -> void:
 		_nodes["lm_lbl%d" % side] = row.get_node_or_null("%LastMoveLabel")
 		_nodes["lm_dat%d" % side] = row.get_node_or_null("%LastMoveData")
 		_nodes["brow%d" % side] = row.get_node_or_null("%BottomRow")
+		var cc = main.get_node_or_null("%%P%dComboCounter" % side)
+		_nodes["cc_dmg%d" % side] = cc.get_node_or_null("P%dDmgLabel" % side) if cc != null else null
 	_hud_layer = main.get_node("%HudLayer")
 	_hud = HUD.instance()
 	# First child of the vanilla HUD root: drawn under the portraits, hidden by F1.
@@ -367,6 +369,7 @@ func _read(game, side: int) -> Dictionary:
 		"level": int(_get(f, "supers_available", 0)),
 		"combo": int(_get(f, "visible_combo_count", 0)),
 		"combo_damage": int(_get(f, "combo_damage", 0)) * 10,
+		"combo_dmg_text": _nodes["cc_dmg%d" % side].text if is_instance_valid(_nodes.get("cc_dmg%d" % side)) else "",
 		"panel_top": panel_top,
 	}
 

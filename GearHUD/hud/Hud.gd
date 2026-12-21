@@ -153,7 +153,7 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	if _last_level[side] != lvl_idx:
 		_last_level[side] = lvl_idx
 		get_node("Level%d" % side).texture = LEVEL_TEX[lvl_idx]
-	get_node("Combo%d" % side).show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale)
+	get_node("Combo%d" % side).show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale, p.get("combo_dmg_text", ""))
 	s.get_node("Super").position.y = _super_y
 	get_node("Level%d" % side).rect_position.y = _super_y - 9
 

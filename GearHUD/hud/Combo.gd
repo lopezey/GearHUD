@@ -22,6 +22,7 @@ export var linger = 0.75
 
 var _hits = 0
 var _damage = 0
+var _dmg_text = ""
 var _style = 0
 var _alive = false
 var _vis_t = 0.0
@@ -57,7 +58,7 @@ func _ready() -> void:
 	visible = false
 
 
-func show_combo(hits: int, damage: int, snap := false, style := 1, allow_scale := true) -> void:
+func show_combo(hits: int, damage: int, snap := false, style := 1, allow_scale := true, dmg_text := "") -> void:
 	if hits < 2:
 		if snap:
 			_stop([_slam, _swipe, _leave])
@@ -69,11 +70,15 @@ func show_combo(hits: int, damage: int, snap := false, style := 1, allow_scale :
 		return
 	var style_changed = style != _style or allow_scale != _allow_scale
 	var hit = hits != _hits or not _alive or style_changed
-	if not hit and damage == _damage:
+	var next_txt = dmg_text.strip_edges()
+	if next_txt == "":
+		next_txt = "%d DMG" % damage
+	if not hit and damage == _damage and next_txt == _dmg_text:
 		return
 	var fresh = not _alive
 	_hits = hits
 	_damage = damage
+	_dmg_text = next_txt
 	_style = style
 	_allow_scale = allow_scale
 	_layout(hit)
@@ -178,9 +183,12 @@ func _layout_classic(new_number: bool) -> void:
 	$Word.visible = true
 	$Word.modulate = Color.white
 	$Damage.visible = true
-	$Damage.text = "%d DMG" % _damage
+	$Damage.align = Label.ALIGN_RIGHT if flip else Label.ALIGN_LEFT
+	$Damage.text = _dmg_text
 	$Damage.rect_size = Vector2.ZERO
-	$Damage.rect_position = Vector2(left - 10 - $Damage.get_minimum_size().x if flip else left + wide + 6, TOP + 50)
+	var dsz = $Damage.get_minimum_size()
+	$Damage.rect_position = Vector2(left - 10 - dsz.x if flip else left + wide + 6, TOP + 50)
+	_bottom_y = max(TOP + 48.0, $Damage.rect_position.y + dsz.y + 4.0)
 	if not new_number:
 		return
 	for old in $Digits.get_children():
@@ -208,7 +216,7 @@ func _layout_classic(new_number: bool) -> void:
 	$Word.rect_position = Vector2(left - 2 - $Word.get_minimum_size().x if flip else left + wide - 2, TOP + (6 if $Word.get_font("font") == _big_font else 16))
 	var end = 20 + wide + max(60, $Word.get_minimum_size().x + 6)
 	var at = TOP + 30
-	_bottom_y = at + 18.0
+	_bottom_y = max(at + 18.0, $Damage.rect_position.y + $Damage.get_minimum_size().y + 4.0)
 	for b in [[-40, 2, RED], [6, 12, RED], [16, 20 + wide - 8, RED], [20 + wide - 4, 20 + wide + 8, YELLOW], [20 + wide + 12, end, RED], [end + 4, end + 10, RED]]:
 		var p = Polygon2D.new()
 		var pts = [Vector2(b[0], at), Vector2(b[1], at), Vector2(b[1] + 12, at + 18), Vector2(b[0] + 12, at + 18)]
@@ -241,7 +249,15 @@ func _layout_strive(new_number: bool) -> void:
 	var top_y = lerp(80.0, 30.0, growth)
 
 	$Word.visible = false
-	$Damage.visible = false
+	$Damage.visible = true
+	$Damage.align = Label.ALIGN_RIGHT if flip else Label.ALIGN_LEFT
+	$Damage.text = _dmg_text
+	$Damage.rect_size = Vector2.ZERO
+	var dsz = $Damage.get_minimum_size()
+	var dmg_y = min(top_y + nhigh + 4.0, 194.0)
+	var dmg_x = (640.0 - margin - dsz.x) if flip else margin
+	$Damage.rect_position = Vector2(clamp(dmg_x, 8.0, 632.0 - dsz.x), dmg_y)
+	_bottom_y = max(_bottom_y, dmg_y + dsz.y + 2.0)
 
 	if not new_number:
 		return
@@ -280,7 +296,8 @@ func _layout_strive(new_number: bool) -> void:
 	_beat_node.rect_scale = Vector2(_beat_scale, _beat_scale)
 	_beat_node.rect_position = Vector2(-bsz.x * 0.5, nhigh * 0.5 - bsz.y * _beat_scale * 0.65)
 	$Digits.add_child(_beat_node)
-	_bottom_y = cy + nhigh * 0.5 + bsz.y * _beat_scale * 0.35
+	var beat_bot = cy + nhigh * 0.5 + bsz.y * _beat_scale * 0.35
+	_bottom_y = max(beat_bot, $Damage.rect_position.y + $Damage.get_minimum_size().y + 2.0)
 
 	# 7 parallel `\` slanted waveform bars built once as unit quads and animated via Transform2D
 	# (zero per-frame PoolVector2Array allocation or polygon re-triangulation).
