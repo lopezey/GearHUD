@@ -54,6 +54,7 @@ var _hud_check = 0
 var _restore_fighter_hud = false
 var _portraits = {}
 var _portrait_modes = {}
+var _portrait_sizes = {}
 var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
@@ -297,14 +298,33 @@ func _restore_portrait_mode(side):
 		_portrait_modes.erase(side)
 
 
+func _portrait_art_size(tex: Texture) -> float:
+	if tex == null:
+		return 0.0
+	if _portrait_sizes.has(tex):
+		return _portrait_sizes[tex]
+	var sz = float(max(tex.get_width(), tex.get_height()))
+	if sz > 64.0 and sz <= 1024.0 and not (tex is AnimatedTexture) and not (tex is ViewportTexture):
+		var im = tex.get_data()
+		if im != null and im.get_width() > 0:
+			if im.is_compressed():
+				im.decompress()
+			if not im.is_compressed():
+				var used = im.get_used_rect()
+				if used.size.x > 0 and used.size.y > 0:
+					sz = float(max(used.size.x, used.size.y))
+	_portrait_sizes[tex] = sz
+	return sz
+
+
 # Some fighters hide the game's portrait and draw their own inside the
 # health bar. Reuse the original texture and style without unhiding their node.
 func _sync_portrait(side: int) -> void:
 	var original = _nodes["p%d" % side]
-	# Stock portraits use up to 128px of padded artwork. Larger custom
-	# portraits such as Yellow's otherwise spill over the meter at native size.
+	# Measure the actual non-transparent artwork bounds, not the padded canvas,
+	# so modded sprites on >128px padded sheets stay crisp 1:1 instead of shrinking.
 	var tex = original.texture
-	if tex != null and max(tex.get_width(),tex.get_height()) > 128:
+	if _portrait_art_size(tex) > 64.0:
 		if original.stretch_mode == TextureRect.STRETCH_KEEP_CENTERED:
 			_portrait_modes[side] = original.stretch_mode
 			original.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
