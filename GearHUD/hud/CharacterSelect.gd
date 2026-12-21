@@ -354,8 +354,14 @@ func _side(i):
 	for menu in [d.style_menu, d.random_menu]:
 		if menu.visible:
 			_apply_value(menu, "theme", _popup_themes[i])
-			var mgp = menu.rect_global_position
+			var items = menu.get_child(0).get_child(0) if menu.get_child_count() > 0 and menu.get_child(0).get_child_count() > 0 else null
 			var ms = menu.rect_size
+			if style > 0 and items != null:
+				var want_h = clamp(float(items.get_child_count()) * 19.0 + 12.0, 44.0, 148.0)
+				if ms.y < want_h - 1.0:
+					ms.y = want_h
+					menu.rect_size = ms
+			var mgp = menu.rect_global_position
 			var vw = get_viewport_rect().size.x
 			var max_x = max(4.0, vw - 4.0 - ms.x)
 			var nx = clamp(mgp.x, 4.0, max_x)
@@ -363,7 +369,6 @@ func _side(i):
 			ny = clamp(ny, 24.0, max(24.0, 334.0 - ms.y))
 			if abs(nx - mgp.x) > 0.5 or abs(ny - mgp.y) > 0.5:
 				menu.rect_global_position = Vector2(round(nx), round(ny))
-			var items = menu.get_child(0).get_child(0) if menu.get_child_count() > 0 and menu.get_child(0).get_child_count() > 0 else null
 			if items != null:
 				var accent = side_tint(i)
 				var wing = P1_WING if i == 0 else P2_WING

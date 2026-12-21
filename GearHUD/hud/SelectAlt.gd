@@ -78,7 +78,7 @@ func _build_ggxx() -> void:
 	var r_out = 124.0
 	var rim = Color("4a382c")
 	var web = Color("1d3f8c")
-	_bg_polys.append([PoolVector2Array([Vector2(246, 22), Vector2(394, 22), Vector2(394, 170), Vector2(246, 170)]), INK])
+	_bg_polys.append([PoolVector2Array([Vector2(262, 22), Vector2(378, 22), Vector2(396, 170), Vector2(244, 170)]), INK])
 	for t in range(24):
 		var a = TAU * float(t) / 24.0
 		_bg_polys.append([_ring_arc(cx, cy, r_out + 2, r_out + 7, a - 0.07, a + 0.07, 2), rim.darkened(0.25)])
@@ -131,7 +131,7 @@ func _build_xrd() -> void:
 	var cy = 180.0
 	var hr = 20.0
 	# Hide main menu's stray blue ring behind the upper honeycomb
-	_bg_polys.append([PoolVector2Array([Vector2(244, 21), Vector2(396, 21), Vector2(396, 170), Vector2(244, 170)]), INK])
+	_bg_polys.append([PoolVector2Array([Vector2(262, 21), Vector2(378, 21), Vector2(396, 170), Vector2(244, 170)]), INK])
 	# True interlocking 7-row staggered honeycomb: 4 + 5 + 6 + 4 (+ center RND) + 6 + 5 + 4 = 34 hexes
 	var rows = [
 		[-1.5, -0.5, 0.5, 1.5],
