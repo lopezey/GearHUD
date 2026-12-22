@@ -211,7 +211,8 @@ func _exit_tree() -> void:
 
 func _update_select():
 	var css = main.get_node_or_null("%CharacterSelect") if is_instance_valid(main) else null
-	if enabled and css != null and css.is_visible_in_tree() and css.searchBar != null and _option("character_select",true):
+	# Not tied to `enabled`: other mods switch the match HUD off to show their own.
+	if css != null and css.is_visible_in_tree() and css.searchBar != null and _option("character_select",true):
 		var style = int(_option("character_select_style", 0))
 		var strive = _strive_font()
 		if not is_instance_valid(_select_skin):

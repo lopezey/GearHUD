@@ -30,6 +30,26 @@ scale = Vector2( -1, 1 )
 
 [node name="Clock" type="Node2D" parent="."]
 
+[node name="ThornL1" type="Polygon2D" parent="Clock"]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 306, 14, 296, 2, 298, 9, 270, 1, 284, 9, 262, 12, 300, 18 )
+
+[node name="ThornL2" type="Polygon2D" parent="Clock"]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 302, 38, 290, 46, 296, 46, 286, 60, 303, 50, 304, 58, 314, 48 )
+
+[node name="ThornR1" type="Polygon2D" parent="Clock"]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 334, 14, 344, 2, 342, 9, 370, 1, 356, 9, 378, 12, 340, 18 )
+
+[node name="ThornR2" type="Polygon2D" parent="Clock"]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 338, 38, 350, 46, 344, 46, 354, 60, 337, 50, 336, 58, 326, 48 )
+
+[node name="ThornDown" type="Polygon2D" parent="Clock"]
+color = Color( 0.2235, 0.2627, 0.302, 1 )
+polygon = PoolVector2Array( 312, 46, 320, 72, 328, 46 )
+
 [node name="Ring" type="Polygon2D" parent="Clock"]
 color = Color( 0.851, 0.812, 0.682, 1 )
 polygon = PoolVector2Array( 346, 27, 345.35, 32.79, 343.43, 38.28, 340.33, 43.21, 336.21, 47.33, 331.28, 50.43, 325.79, 52.35, 320, 53, 314.21, 52.35, 308.72, 50.43, 303.79, 47.33, 299.67, 43.21, 296.57, 38.28, 294.65, 32.79, 294, 27, 294.65, 21.21, 296.57, 15.72, 299.67, 10.79, 303.79, 6.67, 308.72, 3.57, 314.21, 1.65, 320, 1, 325.79, 1.65, 331.28, 3.57, 336.21, 6.67, 340.33, 10.79, 343.43, 15.72, 345.35, 21.21 )
