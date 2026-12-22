@@ -27,7 +27,7 @@ Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetai
 
 | Category | Highlights |
 | :--- | :--- |
-| **Strive Top HUD** | Translucent health bars, embossed split-color names, circular portraits, thorned clock, 75% Burst notch, low-HP pulse, and Air Options / Free Cancels |
+| **Strive Top HUD** | Translucent health bars, embossed split-color names, circular portraits, round clock with a faded ninja, 75% Burst notch, low-HP pulse, and Air Options / Free Cancels |
 | **Tension Bars** | 4-notch segmented Super meters that shift color from charging to ready to max |
 | **3 Character Select Styles** | Switch live between **Strive**, **GGXX Wheel**, and **Xrd Rev 2** — with collapsible Match Rules, Strive search/popups, and ultrawide centering |
 | **Match Intro** | Animated **Versus** → arched **DUEL 1** → **LET'S ROCK!** sequence in live matches and replays |
@@ -40,6 +40,8 @@ Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetai
 Everything can be toggled or customized live under **Mod Options → Gear HUD**:
 
 - **Screens & Compatibility:** Character select screen, Character select style (`Strive` / `GGXX Wheel` / `Xrd Rev 2`), Restore custom fighter health bars.
+- **Text font** *(Workshop version)*: `Game font` (default) or `Guilty Gear Strive` for Gear HUD's text. The game's own menus and buttons keep the game font.
+- **HUD art** *(Workshop version)*: `Game look` (default) or `Guilty Gear Strive` for the gears, wings, clock crest, KO and round-start words and combo numbers.
 - **Match Callouts:** Round start, `COUNTER!` + flash brightness, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`.
 - **HUD & Controls:** Combo counter style (`Strive` / `Classic`), Strive combo scaling (`Always` / `Replays only` / `Off`), Side pop-up style (`Outlined text` / `Compact bands`), Frame advantage banner, Last move nameplates.
 
@@ -57,7 +59,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build_mod.ps1
 ```
 Copy `GearHUD.zip` into your game's `mods` folder (`...\YourOnlyMoveIsHUSTLE\mods\GearHUD.zip`) and restart. *(Use `build_mod.ps1`, not Explorer or `Compress-Archive`, so zip paths use forward slashes.)*
 
+The Guilty Gear Strive font and art belong to Arc System Works and are not in this repository. A build from source uses the game look shown above, and leaves out the two settings that need those files.
+
 ## Compatibility & Testing
 
-- Tested on **Your Only Move Is HUSTLE v1.11.4 hotfix 3** (`client_side: true`, safe with online play, undo, replays, and custom stages).
+- Tested on **Your Only Move Is HUSTLE v1.11.5** (`client_side: true`, safe with online play, undo, replays, and custom stages).
 - Automated sandbox tests: `python tests/test_in_game.py tests/smoke.gd` (see `tests/` for all suites).
+- Local online match between two copies of the game: `python tests/online_match.py` (compares both sides every turn).

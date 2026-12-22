@@ -11,6 +11,8 @@ const MAX_WIDTH = 144.0
 export(Font) var small_font = null
 export(Font) var tag_font = null
 export var flip = false
+const Art = preload("res://GearHUD/Art.gd")
+var strive = true
 var _kind = ""
 var _tween: SceneTreeTween
 
@@ -59,6 +61,9 @@ func show_kind(kind: String, combo_bottom = 0.0, text_override: String = "", tag
 
 
 func _place(label, title, font, ink, y):
+	var like = font
+	font = Art.small(strive, like, -1, like.size == 9)
+	y += round((like.get_height() - font.get_height()) * 0.5)
 	label.add_font_override("font", font)
 	label.add_color_override("font_color", ink)
 	label.text = title

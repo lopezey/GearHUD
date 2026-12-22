@@ -12,13 +12,16 @@ export var cut_width = 3.0
 const SCREEN_CENTER = 320.0
 const LOWEST = 262.0   # keeps the word above the action buttons
 const HIGHEST = 190.0  # and below the health bars
+const Art = preload("res://GearHUD/Art.gd")
 const LETTER_COLOR = Color(0.957, 0.945, 0.91, 1.0)
 
 # Visual shake must not consume the match's random sequence.
 var _shake_rng = RandomNumberGenerator.new()
+var strive = false setget set_strive
 var _tween: SceneTreeTween
 var _from = 1.0
 var _leaving = false
+var _warmup = 3  # frames spent drawing the word invisibly
 
 onready var _word = $Word
 onready var _halves = [$Word/Upper, $Word/Lower]
@@ -27,11 +30,29 @@ onready var _halves = [$Word/Upper, $Word/Lower]
 # Draw the word once, invisibly, while the match loads. Building letters this big
 # takes a moment, and that must not happen in the middle of a hit.
 func _ready() -> void:
+	_apply_font()
 	_word.modulate.a = 0.01
-	yield(get_tree(), "idle_frame")
-	yield(get_tree(), "idle_frame")
-	if _tween == null:
-		visible = false
+
+
+func set_strive(on: bool) -> void:
+	if on != strive:
+		strive = on
+		if is_inside_tree():
+			_apply_font()
+
+
+# Both typefaces stand on the same floor line and are cut corner to corner.
+func _apply_font() -> void:
+	var font = Art.font(strive, 150 if strive else 108, 2)
+	var tall = 1.0 if strive else 1.35
+	var foot = font.get_ascent() if strive else 107.4
+	for half in _halves:
+		half.add_font_override("font", font)
+		half.rect_scale.y = tall
+		var rest = Vector2(-318.0, -foot * tall)
+		half.set_meta("rest", rest)
+		half.rect_position = rest
+		half.material.set_shader_param("start", foot - 4.0 if strive else 112.0)
 
 
 # `side` is the player who landed the counter hit. `strength` (0..1) dims the
@@ -85,6 +106,10 @@ func stop() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _warmup > 0:
+		_warmup -= 1
+		if _warmup == 0 and _tween == null:
+			visible = false
 	if visible:
 		_follow_camera()
 

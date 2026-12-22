@@ -5,6 +5,7 @@ func run():
 		yield(get_tree(), "idle_frame")
 	main = get_node("/root/Main")
 	yield(sec(2), "timeout")
+	look()
 	var data = {"singleplayer": true, "selected_characters": {1: {"name":"Ninja"}, 2: {"name":"Cowboy"}}, "selected_styles": {1:null, 2:null}, "seed": 7}
 	data.merge(_panel(main).get_data())
 	data["prediction_enabled"] = false

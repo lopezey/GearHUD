@@ -2,6 +2,7 @@ extends Node
 # The only file that reads the match. It turns it into a plain dictionary for Hud.gd
 # and tidies the vanilla HUD out of the way. It never changes the match itself.
 
+const Art = preload("res://GearHUD/Art.gd")
 const SelectSkin = preload("res://GearHUD/hud/CharacterSelect.gd")
 var _select_skin = null
 const TurnInfo = preload("res://GearHUD/hud/TurnInfo.gd")
@@ -189,12 +190,18 @@ func current_game():
 	return null
 
 
+# Where full-screen pieces go: over the HUD, and hidden along with it.
+func hud_root():
+	return _hud.get_parent()
+
+
 func popup(side: int, kind: String, text: String = "", tag: String = "") -> void:
 	if _hud.visible:
 		_hud.popup(side, kind, text, tag, int(_option("popup_style", 0)))
 
 
 func _exit_tree() -> void:
+	Art.CACHE.clear()  # let go of fonts and textures while the renderer is still up
 	if is_instance_valid(_select_skin):
 		_select_skin.clear()
 		_select_skin = null
@@ -206,6 +213,7 @@ func _update_select():
 	var css = main.get_node_or_null("%CharacterSelect") if is_instance_valid(main) else null
 	if enabled and css != null and css.is_visible_in_tree() and css.searchBar != null and _option("character_select",true):
 		var style = int(_option("character_select_style", 0))
+		var strive = _strive_font()
 		if not is_instance_valid(_select_skin):
 			for child in css.get_children():
 				if child.get_script() == SelectSkin or child.name.begins_with("GearSelect"):
@@ -215,11 +223,11 @@ func _update_select():
 						css.remove_child(child)
 						child.queue_free()
 			_select_skin = SelectSkin.new()
-			_select_skin.setup(css, style)
-		elif _select_skin.style != style:
+			_select_skin.setup(css, style, strive)
+		elif _select_skin.style != style or _select_skin.strive != strive:
 			_select_skin.clear()
 			_select_skin = SelectSkin.new()
-			_select_skin.setup(css, style)
+			_select_skin.setup(css, style, strive)
 		_select_skin.refresh()
 	elif is_instance_valid(_select_skin):
 		_select_skin.clear()
@@ -280,7 +288,7 @@ func _process(delta: float) -> void:
 	_hud.modulate.a = clamp(1.0 + away / 80.0, 0.0, 1.0)
 	var cs_mode = int(_option("combo_scale", 0))
 	var allow_scale = cs_mode == 0 or (cs_mode == 1 and _replays.playback)
-	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), "combo_scale": allow_scale, 1: _read(game, 1), 2: _read(game, 2)}
+	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), "combo_scale": allow_scale, "strive_font": _strive_font(), "strive_art": _strive_art(), 1: _read(game, 1), 2: _read(game, 2)}
 	# Watching a replay, or the match is over: no action buttons to sit on.
 	var no_buttons = state[1].panel_top < 0 and state[2].panel_top < 0
 	state.watching = no_buttons and ((_replays.playback and not _replays.resimulating) or game.game_finished)
@@ -365,7 +373,7 @@ func _read(game, side: int) -> Dictionary:
 
 # Modded fighters may lack or rename a property.
 func _get(object, property: String, default):
-	var value = object.get(property)
+	var value = object.get(property) if is_instance_valid(object) else null
 	return default if value == null else value
 
 
@@ -385,6 +393,14 @@ func _character_name(game, side: int, fallback: String) -> String:
 				if raw.strip_edges() != "":
 					return raw
 	return fallback
+
+
+func _strive_font() -> bool:
+	return int(_option("text_font", 0)) == 1 and Art.available()
+
+
+func _strive_art() -> bool:
+	return int(_option("hud_art", 0)) == 1 and Art.available()
 
 
 func _option(key: String, default):
@@ -452,6 +468,8 @@ func _update_intro(game, new_match, seeking) -> void:
 		_pending_start = false
 		_intro_for = game
 		_intro = RoundStart.new()
+		_intro.strive = _strive_font()
+		_intro.art = _strive_art()
 		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
 		# Entrances can slide the bars offscreen. Keep the overlay on the HUD root.
 		_hud.get_parent().add_child(_intro)
@@ -512,6 +530,7 @@ func _advantage(path, on):
 func _update_turn_ui() -> void:
 	# UILayer updates modulate every frame for BUSY, NEUTRAL and combo text.
 	_fade("%NeutralLabel", "self_modulate", is_instance_valid(_intro))
+	_info.set_strive(_strive_font())
 	var banner = bool(_option("advantage", true))
 	_info.show_advantage(_advantage("%AdvantageLabel",banner), _advantage("%BlockAdvantageLabel",banner), _hud._super_y)
 	var plates = bool(_option("last_moves", true))

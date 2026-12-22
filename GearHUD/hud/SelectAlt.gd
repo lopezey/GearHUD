@@ -288,13 +288,14 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 				_draw_xl(skin, showns[i].to_upper(), nx, 292, col, 152.0)
 		else:
 			# Xrd Rev 2 angled brush-slash name ribbon
-			skin._bar(4 if left else 476, 276, 160, 28, 10 * d, INK)
+			var tall = 5 if skin.strive else 0  # the Strive capitals are taller
+			skin._bar(4 if left else 476, 276 - tall, 160, 28 + tall, 10 * d, INK)
 			skin._bar(4 if left else 476, 302, 160, 3, 2 * d, col)
-			skin._text("PLAYER " + str(i + 1), 40 if left else 600, 282, 70, col, false, true)
+			skin._text("PLAYER " + str(i + 1), 40 if left else 600, 282 - tall, 70, col, false, true)
 			if wms[i] != null and wms[i][0] != null:
 				skin._banner_wordmark(wms[i][0], nx, 294)
 			else:
-				skin._text(showns[i].to_upper(), nx, 294, 144, Color.white, true, true)
+				skin._text(showns[i].to_upper(), nx, 292 if skin.strive else 294, 144, Color.white, true, true)
 		if skin._other and skin.css._hints[i + 1].visible:
 			var hx = 14 if left else 514
 			skin._bar(hx, 256, 112, 16, 6 * d, col)
