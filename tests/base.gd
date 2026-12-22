@@ -13,6 +13,22 @@ func _panel(n):
 		if r != null:
 			return r
 	return null
+# GEAR_LOOK=1 runs any test in the Guilty Gear Strive text and art.
+func look():
+	if OS.get_environment("GEAR_LOOK") == "1" and ResourceLoader.exists("res://GearHUD/Art.gd") and load("res://GearHUD/Art.gd").available():
+		var page = main.get_node("ModOptions").menu.menus["GearHUD"]
+		for key in ["text_font", "hud_art"]:
+			page.set_option(key, 1)
+		page.refresh_values()
+# Printed lines are lost when the game closes itself, so steps also go straight to disk.
+func step(text):
+	print("CHK ", text)
+	var f = File.new()
+	var path = OS.get_environment("HUD_SHOTS") + "/steps.txt"
+	f.open(path, File.READ_WRITE if f.file_exists(path) else File.WRITE)
+	f.seek_end()
+	f.store_line(text)
+	f.close()
 func sec(t):
 	return get_tree().create_timer(t)
 func boot(p1="Ninja", p2="Cowboy", extra={}):
@@ -20,6 +36,7 @@ func boot(p1="Ninja", p2="Cowboy", extra={}):
 		yield(get_tree(), "idle_frame")
 	yield(sec(2.0), "timeout")
 	main = get_node("/root/Main")
+	look()
 	var gs = _panel(main).get_data()
 	var data = {"singleplayer": true, "selected_characters": {1: {"name": p1}, 2: {"name": p2}}, "selected_styles": {1: null, 2: null}, "seed": 7}
 	data.merge(gs)

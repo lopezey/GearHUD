@@ -112,6 +112,8 @@ def main():
     open(os.path.join(user, "modded.json"), "w").write('{"modsEnabled":true,"lastLaunchOk":true}')
     drive = os.path.join(BOX, "run.gd")
     here = os.path.dirname(os.path.abspath(__file__))
+    if os.path.exists(os.path.join(shots, "steps.txt")):
+        os.remove(os.path.join(shots, "steps.txt"))
     open(drive, "w").write(open(os.path.join(here, "base.gd")).read() + "\n" + open(a.script).read())
     env = dict(os.environ, APPDATA=os.path.join(BOX, "appdata"), HUD_DRIVE=drive.replace("\\", "/"), HUD_SHOTS=shots.replace("\\", "/"))
     cmd = [os.path.join(BOX, "YourOnlyMoveIsHUSTLE.exe"), "--no-window", "--audio-driver", "Dummy"]
@@ -127,6 +129,8 @@ def main():
     for line in log.split("\n"):
         if any(k in line for k in ("CHK", "DRIVE", "SCRIPT ERROR", "GearHUD/", "Loaded ", "DID NOT COMPILE")):
             print(line.rstrip())
+    if code not in (0, 1) and os.path.exists(os.path.join(shots, "steps.txt")):
+        print("last steps:", open(os.path.join(shots, "steps.txt")).read().split("\n")[-4:])
     print("exit", code, "- full log in .sandbox/log.txt")
 
 

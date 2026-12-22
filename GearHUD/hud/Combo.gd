@@ -9,12 +9,14 @@ const RED = Color("c4182a")
 const YELLOW = Color("ffd415")
 const TOP = 92.0
 const DIGIT = 60.0
+const DIGIT_GAP = 2.0  # between Strive numerals, times their scale
 const HEAT = [[0, Color.white], [8, Color("ffe96b")], [15, Color("ffbb3d")]]
 const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
 	"thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
 const DIGIT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
-const FONT_DATA = preload("res://ui/PixeloidSans-Bold.ttf")
+const Art = preload("res://GearHUD/Art.gd")
+const DigitShader = preload("res://GearHUD/hud/ComboDigit.gdshader")
 
 export var flip = false
 export var slam_scale = 1.25
@@ -36,26 +38,37 @@ var _leave: SceneTreeTween
 var _beat_scale = 1.0
 var _bottom_y = 150.0
 var _allow_scale = true
+var _strive_font = false
+var _strive_art = false
+var _digit_mat = ShaderMaterial.new()
+var _look_changed = false
 
-onready var _big_font = $Word.get_font("font")
-onready var _beat_font = _make_beat_font()
-
-
-func _make_beat_font() -> DynamicFont:
-	var f = DynamicFont.new()
-	f.size = 36
-	f.outline_size = 2
-	f.outline_color = Color("ffe678")
-	f.font_data = FONT_DATA
-	return f
-
+onready var _pixel_big = $Word.get_font("font")
+onready var _pixel_small = $Damage.get_font("font")
+onready var _big_font = _pixel_big
 
 func bottom_y() -> float:
 	return _bottom_y if visible else 0.0
 
 
+func _init() -> void:
+	_digit_mat.shader = DigitShader
+
+
+func set_strive(on: bool) -> void:
+	_look_changed = _look_changed or on != _strive_font
+	_strive_font = on
+	_big_font = Art.small(on, _pixel_big)
+	$Damage.add_font_override("font", Art.small(on, _pixel_small, -1, true))
+
+
 func _ready() -> void:
 	visible = false
+
+
+func set_art(on: bool) -> void:
+	_look_changed = _look_changed or on != _strive_art
+	_strive_art = on
 
 
 func show_combo(hits: int, damage: int, snap := false, style := 1, allow_scale := true, dmg_text := "") -> void:
@@ -68,7 +81,7 @@ func show_combo(hits: int, damage: int, snap := false, style := 1, allow_scale :
 			_alive = false
 			_finish()
 		return
-	var style_changed = style != _style or allow_scale != _allow_scale
+	var style_changed = style != _style or allow_scale != _allow_scale or _look_changed
 	var hit = hits != _hits or not _alive or style_changed
 	var next_txt = dmg_text.strip_edges()
 	if next_txt == "":
@@ -81,6 +94,7 @@ func show_combo(hits: int, damage: int, snap := false, style := 1, allow_scale :
 	_dmg_text = next_txt
 	_style = style
 	_allow_scale = allow_scale
+	_look_changed = false
 	_layout(hit)
 	if fresh:
 		_alive = true
@@ -245,6 +259,14 @@ func _layout_strive(new_number: bool) -> void:
 	var digit_w = 29.0 * sc
 	var nwide = digit_w * text.length()
 	var nhigh = 38.0 * sc
+	# The Strive numerals vary in width. Only the last one has its name cut into it.
+	var art = []
+	if _strive_art:
+		nwide = -DIGIT_GAP * sc
+		for i in range(text.length()):
+			var t = Art.tex(("num_word%s" if i == text.length() - 1 else "num%s") % text[i])
+			art.append(t)
+			nwide += t.get_width() * nhigh / t.get_height() + DIGIT_GAP * sc
 	var margin = lerp(32.0, 14.0, growth)
 	var top_y = lerp(80.0, 30.0, growth)
 
@@ -273,13 +295,22 @@ func _layout_strive(new_number: bool) -> void:
 	var cy = top_y + nhigh * 0.5
 	$Digits.position = Vector2(cx, cy)
 	var alpha = lerp(0.44, 0.36, growth)
+	var pen = -nwide * 0.5
 	for i in range(text.length()):
 		var s = Sprite.new()
-		s.texture = load("res://ui/ComboLevels/combo_level%d.png" % (int(text[i]) + 1))
 		s.centered = false
-		s.scale = Vector2(sc, sc)
-		s.position = Vector2(digit_w * i - nwide * 0.5, -nhigh * 0.5)
-		s.modulate = Color(1.0, 1.0, 1.0, alpha)
+		s.position = Vector2(pen, -nhigh * 0.5)
+		if _strive_art:
+			s.texture = art[i]
+			s.material = _digit_mat
+			s.scale = Vector2.ONE * nhigh / art[i].get_height()
+			s.modulate.a = lerp(0.95, 0.6, growth)
+			pen += art[i].get_width() * s.scale.x + DIGIT_GAP * sc
+		else:
+			s.texture = load("res://ui/ComboLevels/combo_level%d.png" % (int(text[i]) + 1))
+			s.scale = Vector2(sc, sc)
+			s.modulate.a = alpha
+			pen += digit_w
 		$Digits.add_child(s)
 
 	# "Beat" label: reuses one cached 36px font and scales cleanly (zero mid-hit font rebuilds).
@@ -287,7 +318,7 @@ func _layout_strive(new_number: bool) -> void:
 	_beat_node = Label.new()
 	_beat_node.visible = false
 	_beat_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_beat_node.add_font_override("font", _beat_font)
+	_beat_node.add_font_override("font", Art.font(_strive_font, 44 if _strive_font else 36, 2, Color("ffe678")))
 	_beat_node.add_color_override("font_color", Color("0a0b0e"))
 	_beat_node.text = "Beat"
 	_beat_node.rect_size = Vector2.ZERO

@@ -13,10 +13,13 @@ const TENSION_LOW = [Color("9e2458"), Color("d95588")]
 const TENSION_READY = [Color("e02460"), Color("ff7ca8")]
 const TENSION_MAX = [Color("ff9e1b"), Color("fff266")]
 const FRAME_DEFAULT = Color("4d5d68")
-const RING_DEFAULT = Color(0.2235, 0.2627, 0.302, 1.0)
+const RING_DEFAULT = Color.black
 const RING_DANGER = Color("c4182a")
 const BONE = Color("f4f1e8")
 const LOW_CLOCK = Color("ff4a38")
+const CLOCK_FACE = Color("231c1a")
+const CLOCK_NINJA = Color("3d3733")
+const NINJA = preload("res://characters/stickman/sprites/idle.png")
 const SUPER_BOTTOM = 274.0
 # Keep the level texture and the meter clear of the raised category tips.
 const ACTION_CLEARANCE = 17.0
@@ -33,25 +36,29 @@ const LEVEL_TEX = [
 	preload("res://ui/SuperLevels/super_level9.png"),
 	preload("res://ui/SuperLevels/super_level10.png"),
 ]
+const SMUDGE_SHADER = preload("res://GearHUD/hud/NameSmudge.gdshader")
+const NAME_WIDTH = 114.0
 const BAR_NAME_SHADER = preload("res://GearHUD/hud/BarName.gdshader")
-const NAME_FONT_DATA = preload("res://ui/PixeloidSans-Bold.ttf")
+
+const Art = preload("res://GearHUD/Art.gd")
 
 var _trail = {1: 1.0, 2: 1.0}
 var _shown = {1: true, 2: true}
 var _last_level = {1: -1, 2: -1}
 var _last_name_sig = {1: null, 2: null}
 var _name_mats = {}
+var _smudges = {}
 var _last_low = null
+var _strive = null
+var _strive_art = null
+var _backings = []
 var _super_bottom = SUPER_BOTTOM
 var _super_y = SUPER_BOTTOM - ACTION_CLEARANCE
 var _pulse_t = 0.0
 
 
 func _ready() -> void:
-	var nf = DynamicFont.new()
-	nf.font_data = NAME_FONT_DATA
-	nf.size = 9
-	nf.outline_size = 0
+	_paint_clock()
 	for side in [1, 2]:
 		var icons = get_node("P%d/Icons" % side)
 		icons.setup(side == 2, $Ticks.get_font("font"))
@@ -60,18 +67,99 @@ func _ready() -> void:
 		# charge indicators above artwork that extends beyond the ring.
 		icons.z_index = 1
 		VisualServer.canvas_item_set_z_index(lbl.get_canvas_item(), 1)
-		lbl.add_font_override("font", nf)
-		lbl.rect_position.y = 18.0
 		var mat = ShaderMaterial.new()
 		mat.shader = BAR_NAME_SHADER
 		mat.set_shader_param("flip", 1.0 if side == 2 else 0.0)
+		lbl.add_font_override("font", Art.font(false, 9))
+		lbl.rect_position.y = 18.0
 		lbl.material = mat
 		_name_mats[side] = mat
+		var smudge = ColorRect.new()
+		smudge.mouse_filter = MOUSE_FILTER_IGNORE
+		smudge.material = ShaderMaterial.new()
+		smudge.material.shader = SMUDGE_SHADER
+		smudge.material.set_shader_param("flip", 1.0 if side == 2 else 0.0)
+		add_child(smudge)
+		move_child(smudge, lbl.get_index())
+		VisualServer.canvas_item_set_z_index(smudge.get_canvas_item(), 1)
+		_smudges[side] = smudge
+
+
+# With HUD art set to Strive: black Guilty Gear silhouettes, placed as in Strive: a crest whose ring is the clock, a
+# torn strip hanging under each burst bar, and a gear and wing around each portrait.
+# Player 2's half is the same node mirrored.
+func _add_backings() -> void:
+	var clock = Art.sprite("hud_clock", Vector2(218, -38))
+	clock.centered = false
+	add_child(clock)
+	move_child(clock, 0)  # under the bars, so its spikes never cut across them
+	_backings.append(clock)
+	for side in [1, 2]:
+		var half = get_node("P%d" % side)
+		for piece in [["hud_portrait", Vector2(12, -6)], ["hud_wing", Vector2(0, -11)], ["hud_bar", Vector2(172, 31)]]:
+			var s = Art.sprite(piece[0], piece[1])
+			s.centered = false
+			half.add_child(s)
+			half.move_child(s, 0)
+			_backings.append(s)
+
+
+func _set_art(on: bool) -> void:
+	if on and _backings.empty():
+		_add_backings()
+	for piece in _backings:
+		piece.visible = on
+
+
+# Strive prints a faint G on its clock. Here it is the game's own ninja.
+func _paint_clock() -> void:
+	$Clock/Face.color = CLOCK_FACE
+	var ninja = Sprite.new()
+	ninja.texture = NINJA
+	ninja.region_enabled = true
+	ninja.region_rect = Rect2(17, 17, 29, 33)
+	ninja.centered = false
+	ninja.position = Vector2(306, 11)
+	ninja.modulate = CLOCK_NINJA
+	$Clock.add_child(ninja)
+
+
+# Every label follows the Text font setting.
+func _set_font(strive: bool) -> void:
+	if strive == _strive:
+		return
+	_strive = strive
+	Art.restyle($Seconds, strive)
+	if strive:
+		$Seconds.rect_position.y -= 1
+	Art.restyle($Ticks, strive)
+	for side in [1, 2]:
+		_fit_name(side)
+		Art.restyle(get_node("BurstText%d" % side), strive, 1, true)
+		Art.restyle(get_node("HpText%d" % side), strive)
+		get_node("P%d/Icons" % side).set_strive(strive)
+		get_node("Popup%d" % side).strive = strive
+		get_node("Combo%d" % side).set_strive(strive)
+
+
+# Long names use the narrower letters.
+func _fit_name(side: int) -> void:
+	var label = get_node("Name%d" % side)
+	var strive = bool(_strive)
+	Art.restyle(label, strive, 0, Art.font(true, Art.WIDE).get_string_size(label.text).x <= NAME_WIDTH)
+	label.rect_size.x = NAME_WIDTH
+	var wide = min(NAME_WIDTH, label.get_font("font").get_string_size(label.text).x) + 16.0
+	var smudge = _smudges[side]
+	smudge.rect_size = Vector2(wide, 10)
+	smudge.rect_position = Vector2(70 if side == 1 else 570 - wide, 18)
+	smudge.material.set_shader_param("size", smudge.rect_size)
+	_last_name_sig[side] = null
 
 
 func show_side(side: int, on: bool) -> void:
 	for part in ["P%d", "Name%d", "HpText%d", "Level%d", "BurstText%d"]:
 		get_node(part % side).visible = on
+	_smudges[side].visible = on
 	_shown[side] = on
 
 
@@ -87,6 +175,13 @@ func show_state(state: Dictionary, snap: bool, delta: float) -> void:
 	if low != _last_low:
 		_last_low = low
 		$Seconds.add_color_override("font_color", LOW_CLOCK if low else BONE)
+	_set_font(state.get("strive_font", false))
+	var art = state.get("strive_art", false)
+	if art != _strive_art:
+		_strive_art = art
+		_set_art(art)
+		for side in [1, 2]:
+			get_node("Combo%d" % side).set_art(art)
 	_place_super(state, snap, delta)
 	for side in [1, 2]:
 		_show_player(side, state[side], state.get("combo_style", 0), state.get("combo_scale", true), snap, delta)
@@ -112,10 +207,8 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	health.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ff3848"), 0.45 + 0.45 * pulse) if danger else FRAME_DEFAULT)
 	health.show_values(p.hp, _trail[side], p.predicted)
 	var ring_col = RING_DEFAULT.linear_interpolate(RING_DANGER, 0.5 + 0.45 * pulse) if danger else RING_DEFAULT
-	for part in ["PortraitRing", "PortraitThorn1", "PortraitThorn2", "PortraitThorn3"]:
-		var poly = s.get_node(part)
-		if poly.color != ring_col:
-			poly.color = ring_col
+	if s.get_node("PortraitRing").color != ring_col:
+		s.get_node("PortraitRing").color = ring_col
 	tones = BLUE if p.burst_ready else BLUE_CHARGING
 	s.get_node("Burst").visible = p.burst_enabled
 	s.get_node("Burst").set_tones(tones[0], tones[1])
@@ -141,16 +234,21 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	var up_name = p.name.to_upper()
 	if name_label.text != up_name:
 		name_label.text = up_name
+		_fit_name(side)
 	var nmat = _name_mats.get(side)
 	if nmat != null:
-		var edge_x = 58.0 + 234.0 * (1.0 - clamp(p.hp, 0.0, 1.0)) + 1.5
+		var edge_x = 58.0 + s.get_node("Health").size.x * (1.0 - clamp(p.hp, 0.0, 1.0)) + 1.5
 		var split = (edge_x - 78.0) if side == 1 else ((640.0 - edge_x) - 448.0)
 		var filled = Color(hp_tone.r * 0.44, hp_tone.g * 0.40, hp_tone.b * 0.34, 0.84)
+		if _strive:  # as in Strive, a soft darker shade of the bar
+			filled = Color(hp_tone.r * 0.66, hp_tone.g * 0.60, hp_tone.b * 0.5, 1.0)
 		var empty = p.name_color if p.name_color != null else BONE
 		var sig = [split, filled, empty]
 		if sig != _last_name_sig[side]:
 			_last_name_sig[side] = sig
 			nmat.set_shader_param("split_x", split)
+			var smudge = _smudges[side]
+			smudge.material.set_shader_param("split_x", edge_x - smudge.rect_position.x if side == 1 else 640.0 - edge_x - smudge.rect_position.x)
 			nmat.set_shader_param("filled_color", filled)
 			nmat.set_shader_param("empty_color", empty)
 	var lvl_idx = int(clamp(p.level, 0, 9))

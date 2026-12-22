@@ -1,20 +1,29 @@
 extends Node2D
 # Mirror the game's displayed move and advantage values, including replay text.
+const Art = preload("res://GearHUD/Art.gd")
 const BONE = Color("f4f1e8")
 const INK = Color("0b0c10")
 var _font
-var _number = DynamicFont.new()
+var _number
+var _pixel_font
+var _pixel_number = Art.font(false, 18, 1, INK)
+var _strive = null
 var _moves = {1: [], 2: []}
 var _values = ["", ""]
 var _bar_y = 257.0
 
 
 func setup(font: Font) -> void:
-	_font = font
-	_number.font_data = preload("res://ui/PixeloidSans-Bold.ttf")
-	_number.size = 18
-	_number.outline_size = 1
-	_number.outline_color = INK
+	_pixel_font = font
+	set_strive(true)
+
+
+func set_strive(on: bool) -> void:
+	if on != _strive:
+		_strive = on
+		_font = Art.small(on, _pixel_font)
+		_number = Art.small(on, _pixel_number)
+		update()
 
 
 func show_move(side, source, title, data, active) -> void:

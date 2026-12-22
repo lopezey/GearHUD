@@ -1,6 +1,8 @@
 extends "res://SoupModOptions/ModOptions.gd"
 # Adds a "Gear HUD" page to the game's Mod Options menu.
 
+const Art = preload("res://GearHUD/Art.gd")
+
 
 func _ready():
 	var page = generate_menu("GearHUD", "Gear HUD")
@@ -12,6 +14,15 @@ func _ready():
 	cs_style.add_item("GGXX Wheel")
 	cs_style.add_item("Xrd Rev 2")
 	page.add_bool("restore_fighter_hud", "Restore custom fighter health bars", false)
+
+	if Art.available():
+		page.add_label("hdr_look", "--- Look ---")
+		var text_font = page.add_dropdown_menu("text_font", "Text font", 0)
+		text_font.add_item("Game font")
+		text_font.add_item("Guilty Gear Strive")
+		var hud_art = page.add_dropdown_menu("hud_art", "HUD art", 0)
+		hud_art.add_item("Game look")
+		hud_art.add_item("Guilty Gear Strive")
 
 	page.add_label("hdr_moments", "--- Match Callouts ---")
 	page.add_bool("round_start", "Round start (Versus / DUEL 1)", true)

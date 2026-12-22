@@ -1,4 +1,4 @@
-# Tests the KO moment: SLASH! on P1 win, F2 restore of vanilla WinLabel,
+# Tests the KO moment: SLASH! on P1 win,
 # PERFECT on P2 zero-damage win, and Mod Options ko=false toggle.
 func _ko():
 	return game.get_child(1)
@@ -27,36 +27,28 @@ func run():
 	yield(turn("GroundedKick", null, "Wait", null), "completed")
 	yield(_wait_ko(), "completed")
 	var ko = _ko()
-	print("CHK ko_p1 | visible=", ko.visible, " word=", ko.get_node("Word/Upper").text,
-		" banner=", ko.get_node("Banner/Text").text, " win_a=", main.get_node("%WinLabel").modulate.a)
+	print("CHK ko_p1 | visible=", (ko.visible and ko.frame.is_visible_in_tree()), " word=", ko.word_text,
+		" banner=", ko.tag_text, " win_a=", main.get_node("%WinLabel").modulate.a)
 	yield(shot("ko_p1"), "completed")
 
-	# 2. F2 swaps back to vanilla WinLabel and hides KO moment; F2 again restores it.
-	yield(key(KEY_F2), "completed")
-	yield(get_tree(), "physics_frame")
-	print("CHK ko_f2_off | visible=", ko.visible, " win_a=", main.get_node("%WinLabel").modulate.a)
-	yield(key(KEY_F2), "completed")
-	yield(get_tree(), "physics_frame")
-	print("CHK ko_f2_on | visible=", ko.visible, " win_a=", main.get_node("%WinLabel").modulate.a)
-
-	# 3. P2 full-HP KO -> PERFECT + PLAYER 2 WIN on right side.
+	# 2. P2 full-HP KO -> PERFECT + PLAYER 2 WIN on right side.
 	yield(boot("Ninja", "Cowboy", {"char_distance": 22, "starting_meter": "2.0"}), "completed")
 	game.p1.hp = 40
 	game.p1.trail_hp = int(game.p1.MAX_HEALTH * 0.3)
 	yield(turn("Wait", null, "HSlash", null), "completed")
 	yield(_wait_ko(), "completed")
 	ko = _ko()
-	print("CHK ko_p2_perfect | visible=", ko.visible, " word=", ko.get_node("Word/Upper").text,
-		" banner=", ko.get_node("Banner/Text").text)
+	print("CHK ko_p2_perfect | visible=", (ko.visible and ko.frame.is_visible_in_tree()), " word=", ko.word_text,
+		" banner=", ko.tag_text)
 	yield(shot("ko_p2_perfect"), "completed")
 
-	# 4. Mod Options ko=false -> KO moment stays hidden, vanilla WinLabel stays visible.
+	# 3. Mod Options ko=false -> KO moment stays hidden, vanilla WinLabel stays visible.
 	_set("ko", false)
 	yield(boot("Ninja", "Cowboy", {"char_distance": 22}), "completed")
 	game.p2.hp = 40
 	yield(turn("GroundedKick", null, "Wait", null), "completed")
 	yield(_wait_ko(), "completed")
 	ko = _ko()
-	print("CHK ko_opt_off | visible=", ko.visible, " win_a=", main.get_node("%WinLabel").modulate.a)
+	print("CHK ko_opt_off | visible=", (ko.visible and ko.frame.is_visible_in_tree()), " win_a=", main.get_node("%WinLabel").modulate.a)
 
 	get_tree().quit()

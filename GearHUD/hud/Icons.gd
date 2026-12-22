@@ -2,6 +2,7 @@ extends Node2D
 # Coordinates are local to Side. Its negative scale mirrors P2, except for text.
 const AIR = preload("res://ui/HUD/air_movement.png")
 const CANCEL = preload("res://ui/HUD/feint.png")
+const Art = preload("res://GearHUD/Art.gd")
 const SPENT = Color(0.28, 0.32, 0.36)
 const AIR_X = 101
 const CANCEL_X = 163
@@ -10,12 +11,15 @@ const MAX_ICONS = 4
 
 var mirrored = false
 var font: Font
+var _pixel_font: Font
+var _captions = []
 var _now = []
 
 
 func setup(flip: bool, label_font: Font) -> void:
 	mirrored = flip
 	font = label_font
+	_pixel_font = label_font
 	_caption("Air Options", AIR_X)
 	_caption("Free Cancels", CANCEL_X)
 
@@ -30,9 +34,26 @@ func _caption(title: String, center: int) -> void:
 	label.add_constant_override("shadow_offset_x", 1)
 	label.add_constant_override("shadow_offset_y", 1)
 	add_child(label)
+	_captions.append([label, center])
+	_place(label, center)
+
+
+func set_strive(on: bool) -> void:
+	font = Art.small(on, _pixel_font)
+	for caption in _captions:
+		caption[0].add_font_override("font", font)
+		_place(caption[0], caption[1])
+	update()
+
+
+func _place(label: Label, center: int) -> void:
+	label.rect_size = Vector2.ZERO
+	var size = label.get_minimum_size()
 	var direction = -1 if mirrored else 1
+	if font != _pixel_font:  # the wider Strive captions need a gap between them
+		center += -1 if center == AIR_X else 1
 	label.rect_scale.x = direction
-	label.rect_position = Vector2(center - direction * floor(label.rect_size.x / 2), 31)
+	label.rect_position = Vector2(center - direction * floor(size.x / 2), 31 + round((_pixel_font.get_height() - size.y) * 0.5))
 
 
 # A negative air_bar means separate charges instead of a fuel gauge.

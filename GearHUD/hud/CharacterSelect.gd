@@ -2,6 +2,7 @@ extends Node2D
 # Paint over the game's own buttons. The loader, search, network availability,
 # styles and selection callbacks still belong to CharacterSelect.
 const BG = preload("res://GearHUD/hud/SelectBanner.gdshader")
+const Art = preload("res://GearHUD/Art.gd")
 const Alt = preload("res://GearHUD/hud/SelectAlt.gd")
 const INK = Color("0b0c10")
 const BONE = Color("f4f1e8")
@@ -21,7 +22,9 @@ var pages = 1
 var cards = []
 var _saved = {}
 var _bounds = preload("res://GearHUD/hud/PortraitBounds.gd").new()
-var _small
+var strive = true
+var _small  # the game's own controls keep this font
+var _label
 var _large
 var _banner_small
 var _banner_large
@@ -92,7 +95,7 @@ func _font(size, outline = -1):
 	f.size = size
 	f.outline_size = (1 if size == 9 else 2) if outline < 0 else outline
 	f.outline_color = INK
-	return f
+	return Art.small(strive, f)
 
 func _save(n, key):
 	var nid = n.get_instance_id()
@@ -123,7 +126,8 @@ func _place(n, x, y, w, h):
 	if n.rect_global_position != pos:
 		n.rect_global_position = pos
 
-func setup(owner_css, sel_style = 0):
+func setup(owner_css, sel_style = 0, strive_font = true):
+	strive = strive_font
 	style = sel_style
 	css = owner_css
 	art = css.get_node("SelectionArt")
@@ -136,6 +140,7 @@ func setup(owner_css, sel_style = 0):
 	else:
 		css.move_child(self, css.scroll_container.get_index()+1)
 	_small = preload("res://ui/default_font.tres")
+	_label = Art.small(strive, _small)
 	_large = _font(18)
 	_banner_small = _font(9, 0)
 	_banner_large = _font(18, 0)
@@ -460,7 +465,7 @@ func _bar(x,y,w,h,k,c):
 	draw_colored_polygon(PoolVector2Array([Vector2(x+k,y),Vector2(x+w+k,y),Vector2(x+w,y+h),Vector2(x,y+h)]),c)
 
 func _text_at(t,origin,rot,x,y,limit=0,color=BONE,big=false,flat=false):
-	var font = (_banner_large if big else _banner_small) if flat else (_large if big else _small)
+	var font = (_banner_large if big else _banner_small) if flat else (_large if big else _label)
 	var width = font.get_string_size(t).x
 	var factor = min(1.0,limit/max(1.0,width)) if limit>0 else 1.0
 	var local = Vector2(round(x-width*factor/2),round(y+font.get_ascent()-font.get_height()/2))
