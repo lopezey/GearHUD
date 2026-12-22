@@ -14,6 +14,7 @@ const TENSION_READY = [Color("e02460"), Color("ff7ca8")]
 const TENSION_MAX = [Color("ff9e1b"), Color("fff266")]
 const FRAME_DEFAULT = Color("4d5d68")
 const RING_DEFAULT = Color.black
+const THORN_DEFAULT = Color(0.2235, 0.2627, 0.302, 1.0)
 const RING_DANGER = Color("c4182a")
 const BONE = Color("f4f1e8")
 const LOW_CLOCK = Color("ff4a38")
@@ -109,6 +110,13 @@ func _set_art(on: bool) -> void:
 		_add_backings()
 	for piece in _backings:
 		piece.visible = on
+	# The game look has its own plain spikes around the clock and portraits.
+	for part in $Clock.get_children():
+		if part.name.begins_with("Thorn"):
+			part.visible = not on
+	for side in [1, 2]:
+		for i in [1, 2, 3]:
+			get_node("P%d/PortraitThorn%d" % [side, i]).visible = not on
 
 
 # Strive prints a faint G on its clock. Here it is the game's own ninja.
@@ -209,6 +217,10 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	var ring_col = RING_DEFAULT.linear_interpolate(RING_DANGER, 0.5 + 0.45 * pulse) if danger else RING_DEFAULT
 	if s.get_node("PortraitRing").color != ring_col:
 		s.get_node("PortraitRing").color = ring_col
+	var thorn_col = THORN_DEFAULT.linear_interpolate(RING_DANGER, 0.5 + 0.45 * pulse) if danger else THORN_DEFAULT
+	for part in ["PortraitThorn1", "PortraitThorn2", "PortraitThorn3"]:
+		if s.get_node(part).color != thorn_col:
+			s.get_node(part).color = thorn_col
 	tones = BLUE if p.burst_ready else BLUE_CHARGING
 	s.get_node("Burst").visible = p.burst_enabled
 	s.get_node("Burst").set_tones(tones[0], tones[1])

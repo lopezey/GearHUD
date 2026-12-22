@@ -3,7 +3,7 @@
   "friendly_name": "Gear HUD",
   "description": "Guilty Gear-inspired client-side HUD & Character Select overhaul (Strive, GGXX Wheel, Xrd Rev 2) in YOMI's pixel style. Configurable in Mod Options.",
   "author": "lopezey",
-  "version": "1.1",
+  "version": "1.1.1",
   "link": "https://github.com/lopezey/GearHUD",
   "id": "gear_hud",
   "overwrites": false,

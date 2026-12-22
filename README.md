@@ -27,7 +27,7 @@ Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetai
 
 | Category | Highlights |
 | :--- | :--- |
-| **Strive Top HUD** | Translucent health bars, embossed split-color names, circular portraits, round clock with a faded ninja, 75% Burst notch, low-HP pulse, and Air Options / Free Cancels |
+| **Strive Top HUD** | Translucent health bars, embossed split-color names, circular portraits, spiked clock with a faded ninja, 75% Burst notch, low-HP pulse, and Air Options / Free Cancels |
 | **Tension Bars** | 4-notch segmented Super meters that shift color from charging to ready to max |
 | **3 Character Select Styles** | Switch live between **Strive**, **GGXX Wheel**, and **Xrd Rev 2** — with collapsible Match Rules, Strive search/popups, and ultrawide centering |
 | **Match Intro** | Animated **Versus** → arched **DUEL 1** → **LET'S ROCK!** sequence in live matches and replays |
