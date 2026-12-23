@@ -32,7 +32,7 @@ Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetai
 | **Strive Top HUD** | Translucent health bars, embossed split-color names, circular portraits, spiked clock with a faded ninja, 75% Burst notch, low-HP pulse, and Air Options / Free Cancels |
 | **Tension Bars** | 4-notch segmented Super meters that shift color from charging to ready to max |
 | **3 Character Select Styles** | Switch live between **Strive**, **GGXX Wheel**, and **Xrd Rev 2** — with collapsible Match Rules, Strive search/popups, and ultrawide centering |
-| **Match Intro** | Animated **Versus** → arched **DUEL 1** → **LET'S ROCK!** sequence in live matches; replays open on **LET'S ROCK!** with no added wait |
+| **Match Intro** | Animated **Versus** → arched **DUEL 1** → **LET'S ROCK!** sequence in live matches and when a replay is opened (or a short one with no wait) |
 | **Callouts & Combos** | **COUNTER!** on the side or full screen by how hard it hits, full-screen **SLASH!** KO, Strive & Classic combo counters (with damage/proration and Replay-only scaling), frame advantage banner, last move plates, and side pop-ups |
 | **Styled Menus** | Strive-themed Pause (`Esc`), Post-Match, Replay Controls, and In-Match Chat |
 | **Mod Compatibility** | Built-in support for **Your Only Select**, **Character Codex**, and custom fighter HUDs (keep them for every fighter, or only the ones you pick) |
@@ -42,7 +42,7 @@ Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetai
 Everything can be toggled or customized live under **Mod Options → Gear HUD**:
 
 - **Screens & Compatibility:** Character select screen, Character select style (`Strive` / `GGXX Wheel` / `Xrd Rev 2`), Restore all custom fighter health bars, Characters that keep their own bar.
-- **New in 1.3:** Look preset *(Workshop version)*, Announcer voice *(Workshop version)*: `With Strive HUD art` / `Always` / `Replays only` / `Off`, COUNTER! size (`By how hard it hits` / `Always big` / `Always small`), Zoom in on big counters (replays only), Keep callouts with other HUD styles.
+- **New in 1.3:** Look preset *(Workshop version)*, Announcer voice *(Workshop version)*: `With Strive HUD art` / `Always` / `Replays only` / `Off`, COUNTER! size (`By how hard it hits` / `Always big` / `Always small`), Replay intro (`Full` / `Short (no wait)` / `Off`), Zoom in on big counters (replays only), Keep callouts with other HUD styles.
 - **Added in 1.2:** Super meter position (`Bottom of screen` / `Under health bar` / `Same as the base game`, which is under the health bar in a match and at the bottom in replays), LETHAL! warning on predicted kills, Show combo counter (`Always` / `Always + replays with HUD off` / `Replays only, even with HUD off`), search box for the character list.
 - **Text font** *(Workshop version)*: `Game font` (default) or `Guilty Gear Strive` for Gear HUD's text. The game's own menus and buttons keep the game font.
 - **HUD art** *(Workshop version)*: `Game look` (default) or `Guilty Gear Strive` for the gears, wings, clock crest, KO and round-start words and combo numbers.

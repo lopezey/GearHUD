@@ -1,5 +1,5 @@
 # How long a replay takes to get going, for one opened from the list and for the restart that
-# follows a knockout. For the plain game's times: an empty mod zip with --stock.
+# follows a knockout, with each Replay intro setting: 0 full, 1 short, 2 off. For the plain game's times: an empty mod zip with --stock.
 const SLACK = 350  # ms over the plain game's own wait: half a second when opened, none after
 
 func run():
@@ -16,10 +16,10 @@ func run():
 		for tick in replays.frames[side]:
 			first = min(first, tick)
 	var good = true
-	for look in ([0, 1] if page != null else [0]):
+	var look = 1 if OS.get_environment("GEAR_LOOK") == "1" else 0
+	for mode in ([0, 1, 2] if page != null else [2]):
 		if page != null:
-			page.set_option("text_font", look)
-			page.set_option("hud_art", look)
+			page.set_option("replay_intro", mode)
 			page.refresh_values()
 			yield(sec(0.3), "timeout")
 		for route in ["opened", "restart"]:
@@ -47,11 +47,13 @@ func run():
 				if now > 5000 or (fresh and main.game.current_tick > first + 5):
 					break
 			var took = OS.get_ticks_msec() - from
-			print("CHK look ", look, " ", route, ": built in ", up, " ms, then ", took - up, " ms until the first move is under way, intro ", intro)
-			good = good and took - up < SLACK + (500 if route == "opened" else 0)
-			good = good and intro == (page != null and route == "opened")
+			print("CHK mode ", mode, " ", route, ": built in ", up, " ms, then ", took - up, " ms until the first move is under way, intro ", intro)
+			var waits = mode == 0 and route == "opened"
+			good = good and (took - up > 3000 if waits else took - up < SLACK + (500 if route == "opened" else 0))
+			good = good and intro == (mode != 2 and route == "opened")
+			good = good and not get_node("/root/Global").frame_advance
 			yield(sec(0.5), "timeout")
 			if route == "opened":
-				yield(shot("replay_start_%d" % look), "completed")
+				yield(shot("replay_start_%d_%d" % [look, mode]), "completed")
 	print("CHK replay start ", "PASS" if good else "FAIL")
 	get_tree().quit(0 if good else 1)

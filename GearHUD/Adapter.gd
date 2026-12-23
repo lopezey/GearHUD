@@ -80,6 +80,7 @@ var _portraits = {}
 var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
+var _intro_hold = false  # a replay is waiting for the full intro
 var _intro_turn = null
 var _intro_for = null
 var _pending_start = false
@@ -553,7 +554,14 @@ func _on_intro_called(line: String) -> void:
 	emit_signal("intro_called", line)
 
 
+func _release_intro_hold() -> void:
+	if _intro_hold:
+		_intro_hold = false
+		_global.frame_advance = false
+
+
 func _stop_intro() -> void:
+	_release_intro_hold()
 	if is_instance_valid(_intro):
 		emit_signal("intro_cut_short")
 		_intro.visible = false
@@ -576,12 +584,15 @@ func _update_intro(game, new_match, seeking) -> void:
 		_pending_start = false
 		_stop_intro()
 		return
-	# A replay never waits for the intro. One just opened gets LET'S ROCK! over the half second
-	# the game itself pauses for; the restarts after that have no pause, so nothing plays.
+	# Only a replay that was just opened gets an intro, never the restarts after it. The full one
+	# holds the first recorded move until it is over. The short one is LET'S ROCK! over the half
+	# second the game itself pauses for.
 	var local_replay = _local_replay(game)
-	if local_replay and _replays.replaying_ingame:
+	var replay_intro = int(_option("replay_intro", 0))
+	var no_intro = local_replay and (_replays.replaying_ingame or replay_intro == 2)
+	if no_intro:
 		_pending_start = false
-	var replay_start = local_replay and not _replays.replaying_ingame and game.current_tick <= 2 and _intro_for != game
+	var replay_start = local_replay and not no_intro and game.current_tick <= 2 and _intro_for != game
 	if _pending_start and not local_replay and not game.game_started:
 		return
 	if (_pending_start or replay_start) and bool(_option("round_start", true)) and _intro_for != game:
@@ -591,20 +602,33 @@ func _update_intro(game, new_match, seeking) -> void:
 		_intro.connect("called", self, "_on_intro_called")
 		_intro.strive = _strive_font()
 		_intro.art = _strive_art()
-		_intro.brief = local_replay
+		_intro.brief = local_replay and replay_intro == 1
 		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
 		# Entrances can slide the bars offscreen. Keep the overlay on the HUD root.
 		_hud.get_parent().add_child(_intro)
 		_intro_turn = null
+		if local_replay and not _intro.brief:
+			# Any entrance runs on, up to the first recorded move.
+			for side in [1, 2]:
+				for tick in _replays.frames[side]:
+					if _intro_turn == null or tick < _intro_turn:
+						_intro_turn = tick
 	if not is_instance_valid(_intro):
+		_release_intro_hold()
 		return
 	_intro.position.x = round(max(0.0, (_hud.get_viewport_rect().size.x - 640.0) * 0.5))
 	if not _option("round_start", true):
 		_stop_intro()
 		return
 	if _replays.playback:
-		if not local_replay or _global.frame_advance:
+		if not local_replay:
 			_stop_intro()
+		elif _intro_hold != _global.frame_advance:  # paused or resumed by hand: leave it so
+			_intro_hold = false
+			_stop_intro()
+		elif _intro_turn != null and not _intro_hold and game.game_started and game.current_tick + 1 >= _intro_turn:
+			_intro_hold = true
+			_global.frame_advance = true
 	else:
 		if _intro_turn == null and game.is_waiting_on_player():
 			_intro_turn = game.current_tick

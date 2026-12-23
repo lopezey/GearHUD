@@ -45,6 +45,10 @@ func _ready():
 
 	page.add_label("hdr_moments", "--- Match Callouts ---")
 	page.add_bool("round_start", "Round start (Versus / DUEL 1)", true)
+	var replay_intro = page.add_dropdown_menu("replay_intro", "Replay intro", 0)
+	replay_intro.add_item("Full")
+	replay_intro.add_item("Short (no wait)")
+	replay_intro.add_item("Off")
 	page.add_bool("counter", "COUNTER!", true)
 	var counter_size = page.add_dropdown_menu("counter_size", "COUNTER! size", 0)
 	counter_size.add_item("By how hard it hits")

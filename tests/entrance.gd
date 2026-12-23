@@ -64,14 +64,11 @@ func probe(mode):
 		print("CHK ", mode, " tick ", tick, " intro ", is_instance_valid(intro), " hold ", glob.frame_advance)
 		if i < 2:
 			check(tick > previous, mode + " entrance stopped")
-			if mode == "live":
-				check(is_instance_valid(intro) and intro.is_visible_in_tree(), "live entrance overlap")
-			elif i == 1:  # only LET'S ROCK! there, already over
-				check(not is_instance_valid(intro), "replay intro too long")
+			check(is_instance_valid(intro) and intro.is_visible_in_tree(), mode + " entrance overlap")
 			check(not glob.frame_advance, mode + " entrance frozen")
 			check(get_node("/root/ReplayManager").playback == (mode == "replay"), mode + " playback")
 			previous = tick
-		if i == 2 and mode == "live":
+		if i == 2:
 			check(main.get_node("%NeutralLabel").self_modulate.a == 0, mode + " status overlaps DUEL")
 		if i == 0 or i == 2:
 			yield(shot("entrance_" + mode + str(i)), "completed")
