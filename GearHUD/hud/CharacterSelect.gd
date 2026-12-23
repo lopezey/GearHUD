@@ -15,6 +15,7 @@ const P1_WING = Color("221c38")
 const P2_WING = Color("38141c")
 const COUNT = 24
 const CARD = 72  # width of a roster card
+const GONE = Color(0.45, 0.46, 0.52, 0.65)  # the portrait of a fighter the other player lacks
 const HALF = CARD / 2
 var css
 var art
@@ -508,14 +509,20 @@ func _draw_codex_prompt(prompt,x,y):
 	_bar(x-HALF+2,y+19,CARD-6,12,2,Color("1c4a2b") if play_hot else Color("102418"))
 	_text("PLAY!",x,y+25,CARD-8,Color.white if play_hot else Color("5eff8f"))
 
+# A modded fighter one of the two players doesn't have, online. The game's own check, which
+# unlike the button's disabled flag stays false for everyone else after a pick.
+func missing(b) -> bool:
+	return css.has_method("_char_is_available_cached") and not css._char_is_available_cached(b.name)
+
 func _card(b,x,y,picks):
 	var tag = ""
 	for i in [0,1]:
 		if picks[i] == b.name:
 			tag += str(i+1)
-	var hot = b.is_hovered() or b.has_focus()
-	var c = side_tint(css.current_player-1) if hot else Color("535862")
-	var bg = Color("22262e")
+	var gone = tag == "" and missing(b)
+	var hot = not gone and (b.is_hovered() or b.has_focus())
+	var c = side_tint(css.current_player-1) if hot else Color("23252b" if gone else "535862")
+	var bg = Color("101116" if gone else "22262e")
 	if tag!="":
 		c = side_tint(0 if tag.begins_with("1") else 1)
 		bg = c.darkened(0.65)
@@ -529,12 +536,12 @@ func _card(b,x,y,picks):
 		var r = _region(tex)
 		var size = (r.size*(20.0/max(1,max(r.size.x,r.size.y)))).round()
 		var dest = Rect2((Vector2(x,y+12)-size/2).round(),size)
-		var tint = Color.white
-		tint.a = b.modulate.a * (figure.self_modulate.a if figure != null else 1.0)
+		var tint = GONE if gone else Color.white
+		tint.a *= b.modulate.a * (figure.self_modulate.a if figure != null else 1.0)
 		draw_texture_rect_region(tex,dest,r,tint)
 	_bar(x-HALF,y+24,CARD-2,10,1,INK)
 	var dim = b.modulate.a < 0.5 or (b.disabled and css.go_button.disabled and tag=="")
-	_text(b.text,x,y+29,CARD-3,Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE))
+	_text(b.text,x,y+29,CARD-3,Color("5a5d68") if gone else Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE))
 	var prompt = b.get_node_or_null("CharSelectOptionsPrompt")
 	if prompt != null and prompt.visible:
 		_draw_codex_prompt(prompt,x,y)

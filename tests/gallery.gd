@@ -13,7 +13,7 @@ func run():
 	main.hide_main_menu(true)
 	main._on_match_ready(data)
 	var path = OS.get_environment("HUD_SHOTS") + "/"
-	var poses = [[0.9,"versus","01_versus"],[2.31,"duel","02_duel"],[2.93,"rock","03_lets_rock"]]
+	var poses = [[0.9,"versus","01_versus"],[3.71,"duel","02_duel"],[5.15,"rock","03_lets_rock"]]
 	for frame in range(900):
 		yield(VisualServer, "frame_post_draw")
 		var intro = main.get_node_or_null("HudLayer/HudLayer/GearRoundStart")

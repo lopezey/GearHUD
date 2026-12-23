@@ -225,9 +225,13 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 		for i in [0, 1]:
 			if picks[i] == b.name:
 				tag += str(i + 1)
-		var hot = b.is_hovered() or b.has_focus()
+		var gone = tag == "" and skin.missing(b)
+		var hot = not gone and (b.is_hovered() or b.has_focus())
 		var border = skin.side_tint(skin.css.current_player - 1) if hot else default_border
 		var fill = default_fill
+		if gone:
+			border = default_border.darkened(0.45)  # as an empty slot
+			fill = INK
 		if tag != "":
 			border = P1_COL if tag.begins_with("1") else P2_COL
 			fill = P1_WING if tag.begins_with("1") else P2_WING
@@ -243,7 +247,7 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 			var r = skin._region(tex)
 			var sz = (r.size * (s.icon / max(1.0, max(r.size.x, r.size.y)))).round()
 			var dest = Rect2((s.pos - sz * 0.5).round(), sz)
-			var tint = Color.white if (hot or tag != "") else Color(0.72, 0.74, 0.80, 0.92)
+			var tint = skin.GONE if gone else Color.white if (hot or tag != "") else Color(0.72, 0.74, 0.80, 0.92)
 			tint.a *= b.modulate.a * (figure.self_modulate.a if figure != null else 1.0)
 			skin.draw_texture_rect_region(tex, dest, r, tint)
 		# Character Codex prompt over active slot

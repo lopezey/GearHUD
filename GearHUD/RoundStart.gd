@@ -51,14 +51,16 @@ const P2_COLOR = "ff7a81"
 const VS_TOP = 106
 const VS_BOTTOM = 192
 const VS_CENTER = Vector2(320, (VS_TOP + VS_BOTTOM) * 0.5)
-const VS_END = 1.40
+# Long enough to read every line. In a match the first move ends it early.
+const VS_END = 2.80
 const DUEL_Y = 108.0
-const DUEL_START = 1.50
-const DUEL_NUM_IN = 1.72
-const DUEL_RING_IN = 1.88
-const DUEL_END = 2.68
-const ROCK_START = 2.86
-const ROCK_END = 3.54
+const DUEL_START = 2.90
+const DUEL_NUM_IN = 3.12
+const DUEL_RING_IN = 3.28
+const DUEL_END = 4.90
+const ROCK_START = 5.08
+const ROCK_TIME = 1.10
+const ROCK_TIME_BRIEF = 0.68
 
 
 func setup(p1: String, p2: String) -> void:
@@ -221,7 +223,7 @@ func _ready() -> void:
 	_rect(_vs, -640, VS_BOTTOM, 1920, 1, Color(1, 1, 1, 0.88))
 	_word(_vs_top, "PLAYER 1", 9, 30, VS_TOP + 4, P1_COLOR, 1, 0.0, -1)
 	_rect(_vs_top, 86, VS_TOP + 5, 2, 10, Color(1, 1, 1, 0.92))
-	_word(_vs_top, "YOUR INPUT BREATHES LIFE INTO THE FIGHT", 9, 94, VS_TOP + 4, Color(1, 1, 1, 0.72), 1, 0.0 if strive else 174.0, -1)
+	_word(_vs_top, "YOUR INPUT BREATHES LIFE INTO THE FIGHT", 9, 94, VS_TOP + 4, Color(1, 1, 1, 0.72), 1, 0.0, -1)
 
 	# Reserve the wheel and its entry zoom when fitting the lower name.
 	_vs_bot.position.y = VS_BOTTOM - 175
@@ -369,7 +371,7 @@ func _process(delta: float) -> void:
 			var rt = _elapsed - DUEL_RING_IN
 			var re = min(1.0, rt / 0.12)
 			_duel_ring.scale = Vector2.ONE * (0.68 + 0.32 * (1.0 - pow(1.0 - re, 3)))
-			_duel_ring.rotation = rt * 1.1  # about 50 degrees while it shows
+			_duel_ring.rotation = rt * 1.1
 			_duel_ring.modulate.a = min(1.0, re * 4.0)
 
 		# Crisp opacity fade-out across ~4 frames at DUEL_END
@@ -377,9 +379,9 @@ func _process(delta: float) -> void:
 
 	elif _rock.visible:
 		var rt = _elapsed - ROCK_START
-		var dur = ROCK_END - ROCK_START
+		var dur = ROCK_TIME_BRIEF if brief else ROCK_TIME
 		var exit_start = dur - 0.09
-		# 1. Initial impact slam (0..0.06s), then steady hold until exit_start (~0.59s)
+		# 1. Initial impact slam (0..0.06s), then steady hold until exit_start
 		var slam = min(1.0, rt / 0.06)
 		var impact_zoom = 1.0 + 0.24 * pow(1.0 - slam, 2)
 		# 2. Cyan/magenta lightning flattens out over ~0.2s, then vanishes before the hold
@@ -400,5 +402,5 @@ func _process(delta: float) -> void:
 			_rock_text.scale = Vector2(1.0 + ep * 1.45, max(0.03, 1.0 - ep * 0.97))
 			_rock_text.modulate.a = clamp(1.0 - pow(ep, 2.0), 0.0, 1.0)
 
-	if _elapsed >= ROCK_END:
+	if _elapsed >= ROCK_START + (ROCK_TIME_BRIEF if brief else ROCK_TIME):
 		queue_free()
