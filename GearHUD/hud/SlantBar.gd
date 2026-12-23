@@ -8,6 +8,9 @@ const INK = Color("0b0c10")
 const NOTCH = Color("d8d3dd")
 const LOST = Color("c4182a")
 const STRIVE_BACK = Color(0.05, 0.04, 0.06, 0.82)
+const TENSION_BACK = Color(0.10, 0.10, 0.12, 0.55)
+const TENSION_EDGE = Color(0.78, 0.80, 0.84, 0.26)
+const TENSION_MARK = Color("eef1f4")
 const Art = preload("res://GearHUD/Art.gd")
 
 export var size = Vector2(200, 10)
@@ -24,6 +27,8 @@ var _predicted = -1.0
 var _frame = FRAME
 var _strive = false
 var _back = STRIVE_BACK
+var _ready = false
+var gear_inset = 7.0  # from the end of the bar to the middle of the gear
 
 
 # Strive's own gauge: straight, frameless, shading from `highlight` at the outer edge
@@ -57,6 +62,13 @@ func set_tones(main: Color, light: Color) -> void:
 func set_back(tone := STRIVE_BACK) -> void:
 	if tone != _back:
 		_back = tone
+		update()
+
+
+# Super meter: whether a level is stored.
+func set_ready(on: bool) -> void:
+	if on != _ready:
+		_ready = on
 		update()
 
 
@@ -101,7 +113,31 @@ func _share(from: float, to: float, left: Color, right: Color) -> void:
 		_strip(round(w * (1.0 - to)), round(w * (1.0 - from)), left, right)
 
 
+# The super meter, as Strive's Tension gauge: a see-through strip with faint edges and no
+# frame. Strive marks the half, where Tension can be spent. Here a level is spent whole, so
+# the mark is at the end where one completes, and the gear sits there while any is stored.
+func _draw_tension() -> void:
+	draw_rect(Rect2(0, 0, size.x, size.y), TENSION_BACK)
+	var w = round(size.x * _value)
+	if w >= 1.0:
+		var x = 0.0 if from_left else size.x - w
+		var from = highlight.linear_interpolate(color, x / size.x)
+		var to = highlight.linear_interpolate(color, (x + w) / size.x)
+		draw_polygon(PoolVector2Array([Vector2(x, 0), Vector2(x + w, 0), Vector2(x + w, size.y), Vector2(x, size.y)]), PoolColorArray([from, to, to, from]))
+	draw_rect(Rect2(0, -1, size.x, 1), TENSION_EDGE)
+	draw_rect(Rect2(0, size.y, size.x, 1), TENSION_EDGE)
+	if _ready:
+		var gear = Art.tension_gear()
+		var x = size.x - gear_inset if from_left else gear_inset
+		draw_texture(gear, Vector2(round(x), size.y * 0.5) - (gear.get_size() * 0.5).floor())
+	else:
+		draw_rect(Rect2(size.x - 1 if from_left else 0.0, -1, 1, size.y + 2), TENSION_MARK)
+
+
 func _draw_strive() -> void:
+	if segments > 0:
+		_draw_tension()
+		return
 	var edge = Rect2(-1, -1, size.x + 2, size.y + 2)
 	draw_rect(edge, _back)
 	if _frame != FRAME:  # a warning: low health, or a full meter
@@ -113,8 +149,6 @@ func _draw_strive() -> void:
 	if _predicted >= 0.0 and _predicted < _value:
 		var tone = Color(0.77, 0.09, 0.16, 0.6)
 		_share(_predicted, _value, tone, tone)
-	for s in range(1, segments):
-		draw_rect(Rect2(round(size.x * s / segments), 0, 1, size.y), INK)
 	if notch > 0.0 and notch < 1.0 and _value < 1.0:  # the big BURST covers it when full
 		var nx = round(size.x * (notch if from_left else 1.0 - notch))
 		draw_rect(Rect2(nx - 1, -1, 3, size.y + 2), INK)

@@ -32,6 +32,10 @@ const SUPER_BOTTOM = 274.0
 const ACTION_CLEARANCE = 17.0
 # Flush under the burst bar, like the base game: same width, sharing its bottom edge and
 # carrying on its slant. The last move drops below it.
+# The Strive look: dim until a level is stored, then Strive's cream to yellow.
+const STRIVE_TENSION_LOW = [Color("b8761f"), Color("d9b878")]
+const STRIVE_TENSION_READY = [Color("f7c32e"), Color("fff6d2")]
+const STRIVE_TENSION_MAX = [Color("ff8a1f"), Color("ffe98a")]
 const SUPER_TOP = Vector2(193, 44)
 const SUPER_TOP_WIDTH = 77.0
 # Strive's straight bars all end level with the health bar.
@@ -333,14 +337,18 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	var sup = s.Super
 	var lvl = int(clamp(p.level, 0, 9))
 	if lvl >= 9:
-		sup.set_tones(TENSION_MAX[0], TENSION_MAX[1])
+		tones = TENSION_MAX
 		sup.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ffd415"), 0.55 + 0.45 * pulse))
 	elif lvl >= 1:
-		sup.set_tones(TENSION_READY[0], TENSION_READY[1])
+		tones = TENSION_READY
 		sup.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ff5888"), 0.3 + 0.3 * pulse))
 	else:
-		sup.set_tones(TENSION_LOW[0], TENSION_LOW[1])
+		tones = TENSION_LOW
 		sup.set_frame(FRAME_DEFAULT)
+	if _strive_art:
+		tones = STRIVE_TENSION_LOW if lvl < 1 else (STRIVE_TENSION_MAX if lvl >= 9 and p.super >= 1.0 else STRIVE_TENSION_READY)
+	sup.set_tones(tones[0], tones[1])
+	sup.set_ready(lvl >= 1)
 	sup.show_values(p.super)
 	s.Icons.show_counts(p.cancels, p.cancels_max, p.air, p.air_max, p.air_bar)
 	var ready = _shown[side] and p.burst_ready and p.burst_enabled
@@ -400,6 +408,7 @@ func _move_super() -> void:
 		var home = _super_home[side]
 		sup.position.x = _super_at().x if _super_top else home[0]
 		sup.size.x = SUPER_TOP_WIDTH if _super_top else home[1]
+		sup.gear_inset = 17.0 if _super_top else 7.0  # the level number covers the end up there
 		sup.update()
 		var level = get_node("Level%d" % side)
 		var x = _super_at().x + SUPER_TOP_WIDTH - 9
