@@ -33,13 +33,14 @@ Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetai
 | **Match Intro** | Animated **Versus** → arched **DUEL 1** → **LET'S ROCK!** sequence in live matches and replays |
 | **Callouts & Combos** | Full-screen **COUNTER!** and **SLASH!** KO screens, Strive & Classic combo counters (with damage/proration and Replay-only scaling), frame advantage banner, last move plates, and side pop-ups |
 | **Styled Menus** | Strive-themed Pause (`Esc`), Post-Match, Replay Controls, and In-Match Chat |
-| **Mod Compatibility** | Built-in support for **Your Only Select**, **Character Codex**, and custom fighter HUDs (`Restore custom fighter health bars`) |
+| **Mod Compatibility** | Built-in support for **Your Only Select**, **Character Codex**, and custom fighter HUDs (keep them for every fighter, or only the ones you pick) |
 
 ## Mod Options
 
 Everything can be toggled or customized live under **Mod Options → Gear HUD**:
 
-- **Screens & Compatibility:** Character select screen, Character select style (`Strive` / `GGXX Wheel` / `Xrd Rev 2`), Restore custom fighter health bars.
+- **Screens & Compatibility:** Character select screen, Character select style (`Strive` / `GGXX Wheel` / `Xrd Rev 2`), Restore all custom fighter health bars, Characters that keep their own bar.
+- **New in 1.2:** Super meter position (`Bottom of screen` / `Under health bar` / `Same as the base game`, which is under the health bar in a match and at the bottom in replays), LETHAL! warning on predicted kills, Show combo counter (`Always` / `Always + replays with HUD off` / `Replays only, even with HUD off`), search box for the character list.
 - **Text font** *(Workshop version)*: `Game font` (default) or `Guilty Gear Strive` for Gear HUD's text. The game's own menus and buttons keep the game font.
 - **HUD art** *(Workshop version)*: `Game look` (default) or `Guilty Gear Strive` for the gears, wings, clock crest, KO and round-start words and combo numbers.
 - **Match Callouts:** Round start, `COUNTER!` + flash brightness, `KO (SLASH!)`, `SUPER`, `BURST!`, `PARRY`, `FREE CANCEL`, `WHIFF`.

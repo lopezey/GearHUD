@@ -11,6 +11,7 @@ var _strive = null
 var _moves = {1: [], 2: []}
 var _values = ["", ""]
 var _bar_y = 257.0
+var _drop = 0
 
 
 func setup(font: Font) -> void:
@@ -23,6 +24,13 @@ func set_strive(on: bool) -> void:
 		_strive = on
 		_font = Art.small(on, _pixel_font)
 		_number = Art.small(on, _pixel_number)
+		update()
+
+
+# The played move sits below the super meter when that is under the burst bar.
+func set_drop(y) -> void:
+	if y != _drop:
+		_drop = y
 		update()
 
 
@@ -61,7 +69,7 @@ func _draw():
 		if m.empty():
 			continue
 		var sign_ = 1 if side == 1 else -1
-		var pos = Vector2(239 if side == 1 else 401,56)
+		var pos = Vector2(239 if side == 1 else 401,56+_drop)
 		draw_set_transform(pos,0,Vector2(sign_,1))
 		_strip(-49,-10,97,20,7,Color("39434d"))
 		_strip(-47,-9,94,18,6,INK)
@@ -71,9 +79,9 @@ func _draw():
 		_strip(39,7,3,3,2,Color("ffd415"))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		if m[0] != null:
-			draw_texture_rect(m[0],Rect2(pos.x-35*sign_-8,46,16,16),false)
-		_text(_font,m[1],pos.x+9*sign_,55,BONE,64.0)
-		_text(_font,m[2],pos.x,72,BONE,98.0)
+			draw_texture_rect(m[0],Rect2(pos.x-35*sign_-8,46+_drop,16,16),false)
+		_text(_font,m[1],pos.x+9*sign_,55+_drop,BONE,64.0)
+		_text(_font,m[2],pos.x,72+_drop,BONE,98.0)
 	var y = min(239, _bar_y - 18)
 	for i in [0,1]:
 		var value = _values[i]

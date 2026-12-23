@@ -9,6 +9,7 @@ const TurnInfo = preload("res://GearHUD/hud/TurnInfo.gd")
 const RoundStart = preload("res://GearHUD/RoundStart.gd")
 const MenuSkin = preload("res://GearHUD/hud/MenuSkin.gd")
 const HUD = preload("res://GearHUD/hud/Hud.tscn")
+const OwnBars = preload("res://GearHUD/OwnBars.gd")
 
 # Vanilla pieces this HUD replaces, per player (%d). Faded instead of hidden, because
 # the game keeps updating them and reads their visibility.
@@ -32,6 +33,7 @@ const MOVED = {
 const WHEELS = "TopRow/Panel/TopRowDataContainer"
 const WHEEL_LIFT = Vector2(0, -9)
 const LAST_MOVE_Y = 80.0
+const MOVE_DROP = 14
 const PORTRAIT_CENTER = Vector2(52, 34)
 
 var enabled = true setget set_enabled
@@ -63,6 +65,8 @@ var _intro_turn = null
 var _intro_for = null
 var _pending_start = false
 var _last_alpha = {}
+var _bottom_rest = 0.0
+var _super_top = false
 
 
 func start(new_main) -> void:
@@ -81,7 +85,9 @@ func start(new_main) -> void:
 		"b2": main.get_node("%P2ActionButtons"),
 		"p1": main.get_node("%P1Portrait"),
 		"p2": main.get_node("%P2Portrait"),
+		"bottom": main.get_node("%BottomBar"),
 	}
+	_bottom_rest = _nodes["bottom"].margin_bottom
 	for side in [1, 2]:
 		var row = _nodes["b%d" % side]
 		_nodes["lm_tex%d" % side] = row.get_node_or_null("%LastMoveTexture")
@@ -240,9 +246,11 @@ func _process(delta: float) -> void:
 	var game = current_game()
 	var ready = enabled and game != null
 	_hud.visible = ready
+	_super_top = ready and _super_on_top()
 	if main != null:
 		_fade("%WinLabel", "modulate", enabled and _ko_enabled())
 	if not ready:
+		_hud.show_loose_combo({}, null, true)
 		_reset_turn_ui()
 		if _game != null and game == null:
 			for side in [1, 2]:
@@ -270,7 +278,7 @@ func _process(delta: float) -> void:
 		_restore_fighter_hud = restore
 		_hud_check = 20
 		for side in [1, 2]:
-			var custom = restore and _has_own_hud(side)
+			var custom = (restore and _has_own_hud(side)) or OwnBars.has(_option(OwnBars.KEY, ""), _character_name(game, side, ""))
 			if new_match or custom != _custom[side]:
 				_custom[side] = custom
 				_fade_side(side, not custom)
@@ -287,16 +295,31 @@ func _process(delta: float) -> void:
 	var vw = _hud.get_viewport_rect().size.x
 	_hud.rect_position = Vector2(round(max(0.0, (vw - 640.0) * 0.5)), round(away))
 	_hud.modulate.a = clamp(1.0 + away / 80.0, 0.0, 1.0)
+	# The bottom of the HUD leaves downwards. Undo the slide above for the pieces that sit there.
+	var bottom_away = clamp(_nodes["bottom"].margin_bottom - _bottom_rest, 0, 120) - round(away)
 	var cs_mode = int(_option("combo_scale", 0))
+	# 0 always, 1 also in a replay with the HUD hidden, 2 in replays only, hidden HUD or not
+	var combo_show = int(_option("combo_show", 0))
 	var allow_scale = cs_mode == 0 or (cs_mode == 1 and _replays.playback)
-	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), "combo_scale": allow_scale, "strive_font": _strive_font(), "strive_art": _strive_art(), 1: _read(game, 1), 2: _read(game, 2)}
+	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), "combo_scale": allow_scale, "combo_on": combo_show != 2 or _replays.playback, "strive_font": _strive_font(), "strive_art": _strive_art(), "super_top": _super_top, "bottom_away": round(bottom_away), 1: _read(game, 1), 2: _read(game, 2)}
 	# Watching a replay, or the match is over: no action buttons to sit on.
 	var no_buttons = state[1].panel_top < 0 and state[2].panel_top < 0
 	state.watching = no_buttons and ((_replays.playback and not _replays.resimulating) or game.game_finished)
 	state.floor_y = min(340.0, _nodes["opt_bar"].rect_global_position.y - 2)
 	_hud.show_state(state, _needs_snap, delta)
+	_hud.show_loose_combo(state, _hud_layer if _global.ui_hidden and _replays.playback and combo_show > 0 else null, _needs_snap)
 	_update_turn_ui()
 	_needs_snap = false
+
+
+# 0 bottom, 1 under the health bar, 2 wherever the base game has its own meter: under the
+# health bar while playing, at the bottom while a replay runs.
+func _super_on_top() -> bool:
+	var place = int(_option("super_position", 0))
+	if place != 2:
+		return place == 1
+	var bar = main.get_node_or_null("%ActivePlayer")
+	return bar != null and bar.visible
 
 
 func _restore_portrait(side):
@@ -344,8 +367,12 @@ func _read(game, side: int) -> Dictionary:
 		if last != null:
 			last.rect_global_position.y = LAST_MOVE_Y
 	var predicted = -1.0
+	var lethal = false
 	if is_instance_valid(game.ghost_game) and is_instance_valid(game.ghost_game.get_player(side)):
-		predicted = max(game.ghost_game.get_player(side).get_visual_hp(), 0) / full
+		var ghost = game.ghost_game.get_player(side)
+		predicted = max(ghost.get_visual_hp(), 0) / full
+		# Real health, not the length of the bar: 1 HP left looks empty and is not a kill.
+		lethal = _get(ghost, "hp", 1) <= 0 and _get(f, "hp", 0) > 0 and not game.game_finished and bool(_option("lethal", true))
 	return {
 		"char_name": _character_name(game, side, name_label.text),
 		"name": name_label.text,
@@ -353,6 +380,7 @@ func _read(game, side: int) -> Dictionary:
 		"hp": hp,
 		"trail": max(hp, _get(f, "trail_hp", 0) / full),
 		"predicted": predicted,
+		"lethal": lethal,
 		"armor": 1 if f.has_armor() else (2 if f.has_projectile_armor() else 0),
 		"hp_text": "%d / %d" % [f.hp * 10, full * 10] if _global.show_health_count else "",
 		"burst": _get(f, "burst_meter", 0) / float(max(1, _get(f, "MAX_BURST_METER", 1))),
@@ -534,6 +562,7 @@ func _update_turn_ui() -> void:
 	_info.set_strive(_strive_font())
 	var banner = bool(_option("advantage", true))
 	_info.show_advantage(_advantage("%AdvantageLabel",banner), _advantage("%BlockAdvantageLabel",banner), _hud._super_y)
+	_info.set_drop(MOVE_DROP if _super_top else 0)
 	var plates = bool(_option("last_moves", true))
 	for side in [1,2]:
 		var tex = _nodes["lm_tex%d" % side]
