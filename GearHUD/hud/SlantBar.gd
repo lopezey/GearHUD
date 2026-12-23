@@ -8,9 +8,7 @@ const INK = Color("0b0c10")
 const NOTCH = Color("d8d3dd")
 const LOST = Color("c4182a")
 const STRIVE_BACK = Color(0.05, 0.04, 0.06, 0.82)
-const TENSION_BACK = Color(0.10, 0.10, 0.12, 0.55)
-const TENSION_EDGE = Color(0.78, 0.80, 0.84, 0.26)
-const TENSION_MARK = Color("eef1f4")
+const TENSION_BACK = Color(0.17, 0.17, 0.20, 0.62)
 const Art = preload("res://GearHUD/Art.gd")
 
 export var size = Vector2(200, 10)
@@ -27,8 +25,6 @@ var _predicted = -1.0
 var _frame = FRAME
 var _strive = false
 var _back = STRIVE_BACK
-var _ready = false
-var gear_inset = 7.0  # from the end of the bar to the middle of the gear
 
 
 # Strive's own gauge: straight, frameless, shading from `highlight` at the outer edge
@@ -62,13 +58,6 @@ func set_tones(main: Color, light: Color) -> void:
 func set_back(tone := STRIVE_BACK) -> void:
 	if tone != _back:
 		_back = tone
-		update()
-
-
-# Super meter: whether a level is stored.
-func set_ready(on: bool) -> void:
-	if on != _ready:
-		_ready = on
 		update()
 
 
@@ -113,35 +102,25 @@ func _share(from: float, to: float, left: Color, right: Color) -> void:
 		_strip(round(w * (1.0 - to)), round(w * (1.0 - from)), left, right)
 
 
-# The super meter, as Strive's Tension gauge: a see-through strip with faint edges and no
-# frame. Strive marks the half, where Tension can be spent. Here a level is spent whole, so
-# the mark is at the end where one completes, and the gear sits there while any is stored.
+# The super meter, as Strive's Tension gauge: a see-through strip with no frame. Strive's
+# line at the half is left out: a level is spent whole here, and its number is beside it.
 func _draw_tension() -> void:
-	draw_rect(Rect2(0, 0, size.x, size.y), TENSION_BACK)
-	var w = round(size.x * _value)
-	if w >= 1.0:
-		var x = 0.0 if from_left else size.x - w
-		var from = highlight.linear_interpolate(color, x / size.x)
-		var to = highlight.linear_interpolate(color, (x + w) / size.x)
-		draw_polygon(PoolVector2Array([Vector2(x, 0), Vector2(x + w, 0), Vector2(x + w, size.y), Vector2(x, size.y)]), PoolColorArray([from, to, to, from]))
-	draw_rect(Rect2(0, -1, size.x, 1), TENSION_EDGE)
-	draw_rect(Rect2(0, size.y, size.x, 1), TENSION_EDGE)
-	if _ready:
-		var gear = Art.tension_gear()
-		var x = size.x - gear_inset if from_left else gear_inset
-		draw_texture(gear, Vector2(round(x), size.y * 0.5) - (gear.get_size() * 0.5).floor())
-	else:
-		draw_rect(Rect2(size.x - 1 if from_left else 0.0, -1, 1, size.y + 2), TENSION_MARK)
+	_strip(0.0, size.x, TENSION_BACK, TENSION_BACK)
+	_share(0.0, _value, highlight, color)
 
 
 func _draw_strive() -> void:
 	if segments > 0:
 		_draw_tension()
 		return
-	var edge = Rect2(-1, -1, size.x + 2, size.y + 2)
-	draw_rect(edge, _back)
-	if _frame != FRAME:  # a warning: low health, or a full meter
-		for side in [Rect2(-1, -1, edge.size.x, 1), Rect2(-1, size.y, edge.size.x, 1), Rect2(-1, 0, 1, size.y), Rect2(size.x, 0, 1, size.y)]:
+	# The gauge art has its corner pixels cut, so what is behind it steps round them too.
+	var w = size.x
+	var h = size.y
+	for row in [Rect2(1, -1, w - 2, 1), Rect2(0, 0, w, 1), Rect2(-1, 1, w + 2, h - 2), Rect2(0, h - 1, w, 1), Rect2(1, h, w - 2, 1)]:
+		draw_rect(row, _back)
+	if _frame != FRAME:  # a warning: low health
+		for side in [Rect2(1, -1, w - 2, 1), Rect2(1, h, w - 2, 1), Rect2(-1, 1, 1, h - 2), Rect2(w, 1, 1, h - 2),
+				Rect2(0, 0, 1, 1), Rect2(w - 1, 0, 1, 1), Rect2(0, h - 1, 1, 1), Rect2(w - 1, h - 1, 1, 1)]:
 			draw_rect(side, _frame)
 	if _lost > _value:
 		_share(_value, _lost, LOST, LOST)

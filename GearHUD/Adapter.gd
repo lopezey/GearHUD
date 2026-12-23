@@ -80,7 +80,6 @@ var _portraits = {}
 var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
-var _intro_hold = false
 var _intro_turn = null
 var _intro_for = null
 var _pending_start = false
@@ -387,7 +386,7 @@ func _process(delta: float) -> void:
 	# 0 always, 1 also in a replay with the HUD hidden, 2 in replays only, hidden HUD or not
 	var combo_show = int(_option("combo_show", 0))
 	var allow_scale = cs_mode == 0 or (cs_mode == 1 and _replays.playback)
-	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), "combo_scale": allow_scale, "combo_words": bool(_option("combo_words", true)), "combo_on": combo_show != 2 or _replays.playback, "strive_font": _strive_font(), "strive_art": _strive_art(), "super_top": _super_top, "bottom_away": round(bottom_away), 1: _read(game, 1), 2: _read(game, 2)}
+	var state = {"ticks": min(game.get_ticks_left(), game.time), "combo_style": _combo_style(), "combo_scale": allow_scale, "combo_words": bool(_option("combo_words", true)), "combo_on": combo_show != 2 or _replays.playback, "strive_font": _strive_font(), "strive_art": _strive_art(), "super_top": _super_top, "bottom_away": round(bottom_away), 1: _read(game, 1), 2: _read(game, 2)}
 	# Watching a replay, or the match is over: no action buttons to sit on.
 	var no_buttons = state[1].panel_top < 0 and state[2].panel_top < 0
 	state.watching = no_buttons and ((_replays.playback and not _replays.resimulating) or game.game_finished)
@@ -550,20 +549,11 @@ func _request_start() -> void:
 	_pending_start = active() and bool(_option("round_start", true))
 
 
-func _release_intro_hold() -> void:
-	if _intro_hold:
-		_intro_hold = false
-		var glob = get_node_or_null("/root/Global")
-		if glob != null:
-			glob.frame_advance = false
-
-
 func _on_intro_called(line: String) -> void:
 	emit_signal("intro_called", line)
 
 
 func _stop_intro() -> void:
-	_release_intro_hold()
 	if is_instance_valid(_intro):
 		emit_signal("intro_cut_short")
 		_intro.visible = false
@@ -571,8 +561,7 @@ func _stop_intro() -> void:
 	_intro = null
 
 
-# Spectators and network catch-up also use replay playback. Only a local
-# replay may wait for the overlay before showing the first recorded input.
+# Spectators and network catch-up also use replay playback. They get no intro.
 func _local_replay(game) -> bool:
 	if not _replays.playback or _replays.resimulating or not game.singleplayer or game.spectating or game.started_multiplayer:
 		return false
@@ -587,8 +576,13 @@ func _update_intro(game, new_match, seeking) -> void:
 		_pending_start = false
 		_stop_intro()
 		return
-	var replay_start = game.current_tick <= 2 and _intro_for != game and _local_replay(game)
-	if (_pending_start or replay_start) and not game.game_started:
+	# A replay never waits for the intro. One just opened gets LET'S ROCK! over the half second
+	# the game itself pauses for; the restarts after that have no pause, so nothing plays.
+	var local_replay = _local_replay(game)
+	if local_replay and _replays.replaying_ingame:
+		_pending_start = false
+	var replay_start = local_replay and not _replays.replaying_ingame and game.current_tick <= 2 and _intro_for != game
+	if _pending_start and not local_replay and not game.game_started:
 		return
 	if (_pending_start or replay_start) and bool(_option("round_start", true)) and _intro_for != game:
 		_pending_start = false
@@ -597,38 +591,21 @@ func _update_intro(game, new_match, seeking) -> void:
 		_intro.connect("called", self, "_on_intro_called")
 		_intro.strive = _strive_font()
 		_intro.art = _strive_art()
+		_intro.brief = local_replay
 		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
 		# Entrances can slide the bars offscreen. Keep the overlay on the HUD root.
 		_hud.get_parent().add_child(_intro)
 		_intro_turn = null
-		if _local_replay(game):
-			# Let any entrance run up to the first recorded decision. Keep
-			# the existing hold for the fight so the opener stays visible.
-			for side in [1, 2]:
-				for tick in _replays.frames[side]:
-					if _intro_turn == null or tick < _intro_turn:
-						_intro_turn = tick
 	if not is_instance_valid(_intro):
-		_release_intro_hold()
 		return
 	_intro.position.x = round(max(0.0, (_hud.get_viewport_rect().size.x - 640.0) * 0.5))
 	if not _option("round_start", true):
 		_stop_intro()
 		return
 	if _replays.playback:
-		if not _local_replay(game) or _intro_turn == null:
+		if not local_replay or _global.frame_advance:
 			_stop_intro()
-			return
-		# Respect manual pause/resume instead of reasserting a pause every frame.
-		if _intro_hold != _global.frame_advance:
-			_intro_hold = false
-			_stop_intro()
-			return
-		if not _intro_hold and game.current_tick + 1 >= _intro_turn:
-			_intro_hold = true
-			_global.frame_advance = true
 	else:
-		_release_intro_hold()
 		if _intro_turn == null and game.is_waiting_on_player():
 			_intro_turn = game.current_tick
 		if _intro_turn != null and game.current_tick > _intro_turn:

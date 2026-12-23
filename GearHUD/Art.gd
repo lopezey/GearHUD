@@ -82,28 +82,6 @@ static func pixel_tex(name: String) -> Texture:
 	return CACHE[key]
 
 
-# The small gear on the Strive look's super meter: black, on a green glow so that it shows
-# on the empty strip as well as on the fill.
-static func tension_gear() -> Texture:
-	if not CACHE.has("tension_gear"):
-		var rows = ["....###....", ".##.###.##.", ".#########.", "..#######..", "####...####", "###.....###", "####...####", "..#######..", ".#########.", ".##.###.##.", "....###...."]
-		var image = Image.new()
-		image.create(17, 17, false, Image.FORMAT_RGBA8)
-		image.lock()
-		for y in range(17):
-			for x in range(17):
-				var far = Vector2(x, y).distance_to(Vector2(8, 8))
-				if far < 8.3:
-					image.set_pixel(x, y, Color(0.45, 0.95, 0.62, 0.95 if far < 5.8 else (0.45 if far < 7.0 else 0.18)))
-				if x >= 3 and x < 14 and y >= 3 and y < 14 and rows[y - 3][x - 3] == "#":
-					image.set_pixel(x, y, Color("10151a"))
-		image.unlock()
-		var texture = ImageTexture.new()
-		texture.create_from_image(image, 0)
-		CACHE["tension_gear"] = texture
-	return CACHE["tension_gear"]
-
-
 static func _blot(image: Image, at: Vector2, radius: float) -> void:
 	for y in range(int(max(0, at.y - radius)), int(min(199, at.y + radius)) + 1):
 		for x in range(int(max(0, at.x - radius)), int(min(199, at.x + radius)) + 1):

@@ -37,7 +37,7 @@ const STRIVE_TENSION_LOW = [Color("b8761f"), Color("d9b878")]
 const STRIVE_TENSION_READY = [Color("f7c32e"), Color("fff6d2")]
 const STRIVE_TENSION_MAX = [Color("ff8a1f"), Color("ffe98a")]
 const SUPER_TOP = Vector2(193, 44)
-const SUPER_TOP_WIDTH = 77.0
+const SUPER_TOP_WIDTH = 81.0
 # Strive's straight bars all end level with the health bar.
 const STRIVE_SUPER_TOP = Vector2(201, 42)
 const BURST_AT = Vector2(197, 31)
@@ -144,7 +144,7 @@ func _lethal_label(side: int) -> Label:
 	label.add_font_override("font", Art.font(false, 9, 1, Color.black))
 	add_child(label)
 	label.rect_size = Vector2(64, 14)
-	label.rect_position = Vector2(212 if side == 1 else 364, 18)
+	label.rect_position = Vector2(216 if side == 1 else 360, 18)
 	label.visible = false
 	return label
 
@@ -169,10 +169,10 @@ func _add_backings() -> void:
 		# The logo sits on the clock end of the bar, and is never mirrored.
 		var logo = Art.sprite("burst_small")
 		logo.centered = false
-		logo.position = Vector2(280 - logo.texture.get_width() if side == 1 else 360, 27)
+		logo.position = Vector2(284 - logo.texture.get_width() if side == 1 else 356, 27)
 		add_child_below_node(get_node("BurstText%d" % side), logo)
 		_burst_logos[side] = logo
-		var word = Art.sprite("burst_low", Vector2(229 if side == 1 else 384, 32), STRIVE_BURST_WORD)
+		var word = Art.sprite("burst_low", Vector2(231 if side == 1 else 382, 32), STRIVE_BURST_WORD)
 		word.centered = false
 		add_child_below_node(logo, word)
 		_burst_words[side] = word
@@ -348,7 +348,6 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	if _strive_art:
 		tones = STRIVE_TENSION_LOW if lvl < 1 else (STRIVE_TENSION_MAX if lvl >= 9 and p.super >= 1.0 else STRIVE_TENSION_READY)
 	sup.set_tones(tones[0], tones[1])
-	sup.set_ready(lvl >= 1)
 	sup.show_values(p.super)
 	s.Icons.show_counts(p.cancels, p.cancels_max, p.air, p.air_max, p.air_bar)
 	var ready = _shown[side] and p.burst_ready and p.burst_enabled
@@ -408,7 +407,6 @@ func _move_super() -> void:
 		var home = _super_home[side]
 		sup.position.x = _super_at().x if _super_top else home[0]
 		sup.size.x = SUPER_TOP_WIDTH if _super_top else home[1]
-		sup.gear_inset = 17.0 if _super_top else 7.0  # the level number covers the end up there
 		sup.update()
 		var level = get_node("Level%d" % side)
 		var x = _super_at().x + SUPER_TOP_WIDTH - 9

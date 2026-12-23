@@ -33,6 +33,7 @@ var _rock_text = Node2D.new()
 
 var strive = false  # the Guilty Gear typeface; set before adding to the tree
 var art = false     # the Guilty Gear gears, lightning and words; likewise
+var brief = false   # only LET'S ROCK!, for replays
 var _elapsed = 0.0
 var _duel_built = false
 var _rock_built = false
@@ -203,6 +204,15 @@ func _ready() -> void:
 	_rock.add_child(_rock_ring)
 	_rock.add_child(_rock_text)
 
+	_duel.visible = false
+	_rock.visible = false
+	if brief:
+		_duel_built = true
+		_prepare_rock()
+		_elapsed = ROCK_START - 0.001
+		_process(0.0)
+		return
+
 	# --- PHASE 1: VERSUS ---
 	_build_versus_gear()
 
@@ -220,8 +230,6 @@ func _ready() -> void:
 	_rect(_vs_bot, 484, 180, 2, 10, Color(1, 1, 1, 0.92))
 	_word(_vs_bot, "BRIMMING WITH COUNTLESS POSSIBILITY", 9, 477, 179, Color(1, 1, 1, 0.72), 1, 0.0, 1)
 
-	_duel.visible = false
-	_rock.visible = false
 	_process(0.0)
 
 
