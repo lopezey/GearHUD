@@ -37,6 +37,17 @@ static func tex(name: String) -> Texture:
 	return CACHE[name]
 
 
+# The Strive look's super level numbers, cut from one strip.
+static func level_digit(n: int) -> Texture:
+	var key = "level_%d" % n
+	if not CACHE.has(key):
+		var cut = AtlasTexture.new()
+		cut.atlas = tex("level_digits")
+		cut.region = Rect2(n * 24, 0, 24, 23)
+		CACHE[key] = cut
+	return CACHE[key]
+
+
 # The game look's own paint and lightning, for SLASH!. Drawn once, in two-pixel blocks.
 static func pixel_tex(name: String) -> Texture:
 	var key = "pixel_" + name
