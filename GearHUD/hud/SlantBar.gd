@@ -5,7 +5,7 @@ extends Node2D
 const FRAME = Color("4d5d68")
 const EMPTY = Color(0.043, 0.047, 0.063, 0.48)
 const INK = Color("0b0c10")
-const NOTCH = Color("d8d3dd")
+const NOTCH = Color(0.847, 0.827, 0.867, 0.6)
 const LOST = Color("c4182a")
 const STRIVE_BACK = Color(0.05, 0.04, 0.06, 0.82)
 const TENSION_BACK = Color(0.17, 0.17, 0.20, 0.62)
@@ -130,8 +130,7 @@ func _draw_strive() -> void:
 		_share(_predicted, _value, tone, tone)
 	if notch > 0.0 and notch < 1.0 and _value < 1.0:  # the big BURST covers it when full
 		var nx = round(size.x * (notch if from_left else 1.0 - notch))
-		draw_rect(Rect2(nx - 1, -1, 3, size.y + 2), INK)
-		draw_rect(Rect2(nx, -2, 1, size.y + 4), NOTCH)
+		draw_rect(Rect2(nx, -1, 1, size.y + 2), NOTCH)
 
 
 func _draw() -> void:

@@ -32,4 +32,20 @@ try {
 }
 finally { $zip.Dispose() }
 
+# 7-Zip packs the same files a little tighter, if it is installed. Naming each file keeps
+# folder entries out of the zip.
+$sevenZip = Join-Path $env:ProgramFiles "7-Zip\7z.exe"
+if (Test-Path $sevenZip) {
+    $work = Join-Path ([System.IO.Path]::GetTempPath()) ("gearhud_" + [guid]::NewGuid())
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, "$work\files")
+    $names = Get-ChildItem "$work\files" -Recurse -File | ForEach-Object { $_.FullName.Substring("$work\files\".Length) } | Sort-Object
+    [System.IO.File]::WriteAllLines("$work\names.txt", [string[]]$names)
+    Push-Location "$work\files"
+    & $sevenZip a -tzip -mm=Deflate -mx=9 -mfb=258 -mpass=15 -mtm=off -mtc=off -mta=off "$work\small.zip" "@$work\names.txt" | Out-Null
+    $packed = $LASTEXITCODE -eq 0
+    Pop-Location
+    if ($packed) { Copy-Item "$work\small.zip" $zipPath -Force }
+    Remove-Item $work -Recurse -Force
+}
+
 Write-Output "Packed $count files into $zipPath"
