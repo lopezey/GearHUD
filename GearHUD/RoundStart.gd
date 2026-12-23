@@ -52,13 +52,13 @@ const VS_TOP = 106
 const VS_BOTTOM = 192
 const VS_CENTER = Vector2(320, (VS_TOP + VS_BOTTOM) * 0.5)
 # Long enough to read every line. In a match the first move ends it early.
-const VS_END = 2.80
+const VS_END = 2.40
 const DUEL_Y = 108.0
-const DUEL_START = 2.90
-const DUEL_NUM_IN = 3.12
-const DUEL_RING_IN = 3.28
-const DUEL_END = 4.90
-const ROCK_START = 5.08
+const DUEL_START = 2.50
+const DUEL_NUM_IN = 2.72
+const DUEL_RING_IN = 2.88
+const DUEL_END = 4.50
+const ROCK_START = 4.68
 const ROCK_TIME = 1.10
 const ROCK_TIME_BRIEF = 0.68
 
