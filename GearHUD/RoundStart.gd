@@ -57,8 +57,8 @@ const DUEL_Y = 108.0
 const DUEL_START = 2.90
 const DUEL_NUM_IN = 3.12
 const DUEL_RING_IN = 3.28
-const DUEL_END = 6.50
-const ROCK_START = 6.68
+const DUEL_END = 4.90
+const ROCK_START = 5.08
 const ROCK_TIME = 1.10
 const ROCK_TIME_BRIEF = 0.68
 

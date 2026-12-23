@@ -49,7 +49,7 @@ func run():
 			var took = OS.get_ticks_msec() - from
 			print("CHK mode ", mode, " ", route, ": built in ", up, " ms, then ", took - up, " ms until the first move is under way, intro ", intro)
 			var waits = mode == 0 and route == "opened"
-			good = good and (took - up > 7000 if waits else took - up < SLACK + (500 if route == "opened" else 0))
+			good = good and (took - up > 5500 if waits else took - up < SLACK + (500 if route == "opened" else 0))
 			good = good and intro == (mode != 2 and route == "opened")
 			good = good and not get_node("/root/Global").frame_advance
 			yield(sec(0.5), "timeout")

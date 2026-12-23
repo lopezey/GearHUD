@@ -25,7 +25,7 @@ func run():
 	var tag = "art%d%d_" % [font, art]
 	var state = boot("Ninja", "Cowboy", {"char_distance": 20, "starting_meter": "2.0"})
 	var root = main.get_node("HudLayer/HudLayer")
-	for pose in [[0.9, "versus"], [3.7, "duel"], [6.76, "zap"], [7.1, "rock"]]:
+	for pose in [[0.9, "versus"], [3.7, "duel"], [5.16, "zap"], [5.5, "rock"]]:
 		while not root.has_node("GearRoundStart") or root.get_node("GearRoundStart")._elapsed < pose[0]:
 			yield(get_tree(), "idle_frame")
 		yield(shot(tag + pose[1]), "completed")
