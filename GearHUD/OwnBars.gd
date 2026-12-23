@@ -7,6 +7,7 @@ const KEY = "own_bars"
 
 var page = null
 var _toggle: CheckButton
+var _hint: Label
 var _rows: VBoxContainer
 var _empty: Label
 var _search: LineEdit
@@ -34,7 +35,19 @@ func _build() -> void:
 	_toggle = CheckButton.new()
 	_toggle.mouse_filter = MOUSE_FILTER_PASS
 	_toggle.connect("toggled", self, "_open")
+	# It only folds the list, so it must not look like an on/off setting.
+	var blank = ImageTexture.new()
+	for icon in ["on", "off", "on_disabled", "off_disabled"]:
+		_toggle.add_icon_override(icon, blank)
 	box.add_child(_toggle)
+	_hint = Label.new()
+	_hint.text = "Show"
+	_hint.align = Label.ALIGN_RIGHT
+	_hint.valign = Label.VALIGN_CENTER
+	_hint.mouse_filter = MOUSE_FILTER_IGNORE
+	_toggle.add_child(_hint)
+	_hint.set_anchors_and_margins_preset(PRESET_WIDE)
+	_hint.margin_right = -4
 	_rows = VBoxContainer.new()
 	_rows.visible = false
 	box.add_child(_rows)
@@ -51,6 +64,7 @@ func _build() -> void:
 
 func _open(on: bool) -> void:
 	_rows.visible = on
+	_hint.text = "Hide" if on else "Show"
 	if on:
 		fill()
 
