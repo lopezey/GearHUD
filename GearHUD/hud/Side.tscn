@@ -74,7 +74,7 @@ position = Vector2( 74, 264 )
 script = ExtResource( 1 )
 size = Vector2( 170, 8 )
 from_left = true
-segments = 4
+tension = true
 color = Color( 0.8314, 0.251, 0.7137, 1 )
 highlight = Color( 1, 0.4784, 0.5059, 1 )
 
