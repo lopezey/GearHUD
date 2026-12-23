@@ -17,7 +17,7 @@ func _process(_delta):
 func run():
 	yield(boot("Ninja", "Cowboy", {"char_distance": 20}), "completed")
 	var look = OS.get_environment("GEAR_LOOK") == "1" and load("res://GearHUD/Art.gd").available()
-	yield(sec(3.2), "timeout")
+	yield(sec(6.0), "timeout")
 	var good = (said.has("duel_1") and said.has("lets_rock")) == look
 	print("CHK intro ", said)
 	game.p1.bursts_available = 0
@@ -51,7 +51,7 @@ func run():
 		good = good and said.keys() == ([n[4]] if look else [])
 	# Leaving in the middle of an intro cuts the announcer off.
 	yield(boot("Ninja", "Cowboy", {}), "completed")
-	yield(sec(0.4), "timeout")
+	yield(sec(1.8), "timeout")
 	yield(turn("Wait", null, "Wait", null), "completed")
 	yield(sec(0.3), "timeout")
 	var talking = watcher._voices.has("duel_1") and watcher._voices["duel_1"].playing

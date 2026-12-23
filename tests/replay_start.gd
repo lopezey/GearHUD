@@ -4,7 +4,7 @@ const SLACK = 350  # ms over the plain game's own wait: half a second when opene
 
 func run():
 	yield(boot("Ninja", "Cowboy", {}), "completed")
-	yield(sec(3.8), "timeout")  # past the intro
+	yield(sec(8.0), "timeout")  # past the intro
 	for i in range(2):
 		yield(turn("GroundedPunch", null, "Wait", null), "completed")
 	var replays = get_node("/root/ReplayManager")
@@ -44,12 +44,12 @@ func run():
 				if fresh and up == 0:
 					up = now
 				intro = intro or main.get_node("HudLayer/HudLayer").has_node("GearRoundStart")
-				if now > 5000 or (fresh and main.game.current_tick > first + 5):
+				if now > 11000 or (fresh and main.game.current_tick > first + 5):
 					break
 			var took = OS.get_ticks_msec() - from
 			print("CHK mode ", mode, " ", route, ": built in ", up, " ms, then ", took - up, " ms until the first move is under way, intro ", intro)
 			var waits = mode == 0 and route == "opened"
-			good = good and (took - up > 3000 if waits else took - up < SLACK + (500 if route == "opened" else 0))
+			good = good and (took - up > 7000 if waits else took - up < SLACK + (500 if route == "opened" else 0))
 			good = good and intro == (mode != 2 and route == "opened")
 			good = good and not get_node("/root/Global").frame_advance
 			yield(sec(0.5), "timeout")

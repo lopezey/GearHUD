@@ -57,7 +57,7 @@ func probe(mode):
 	var root = main.get_node("HudLayer/HudLayer")
 	var glob = get_node("/root/Global")
 	var previous = 2
-	for i in range(6):
+	for i in range(11):
 		yield(sec(0.76), "timeout")
 		var intro = root.get_node_or_null("GearRoundStart")
 		var tick = main.game.current_tick
@@ -68,7 +68,7 @@ func probe(mode):
 			check(not glob.frame_advance, mode + " entrance frozen")
 			check(get_node("/root/ReplayManager").playback == (mode == "replay"), mode + " playback")
 			previous = tick
-		if i == 2:
+		if i == 5:
 			check(main.get_node("%NeutralLabel").self_modulate.a == 0, mode + " status overlaps DUEL")
 		if i == 0 or i == 2:
 			yield(shot("entrance_" + mode + str(i)), "completed")
