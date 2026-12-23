@@ -197,6 +197,7 @@ func _set_art(on: bool) -> void:
 		var burst = get_node("P%d/Burst" % side)
 		burst.position = STRIVE_BURST_AT if on else BURST_AT
 		get_node("Popup%d" % side).art = on
+		_last_level[side] = -1  # the number has its own art
 	_move_super()
 
 
@@ -389,7 +390,7 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	var lvl_idx = int(clamp(p.level, 0, 9))
 	if _last_level[side] != lvl_idx:
 		_last_level[side] = lvl_idx
-		s.Level.texture = LEVEL_TEX[lvl_idx]
+		s.Level.texture = Art.level_digit(lvl_idx) if _strive_art else LEVEL_TEX[lvl_idx]
 	if combo_on:
 		s.Combo.show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale, p.get("combo_dmg_text", ""))
 	var super_y = _super_at().y if _super_top else _super_y + _bottom_away
