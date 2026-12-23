@@ -20,10 +20,12 @@ func run():
 			pick = "Yellow" if side == 1 else "Primal"
 		for b in css.bttContainer.get_children():
 			if css.getCharName(b.name) == pick:
-				b.emit_signal("pressed")
+				css._on_button_pressed(b)
 				break
 		for i in range(200):
 			yield(sec(0.1), "timeout")
+			if css.has_node("%TextureCapWarning") and css.get_node("%TextureCapWarning").visible:
+				css._on_texture_cap_keep()  # the game asks about fighters with large textures
 			if css.selected_characters[side] != null and not css.currentlyLoading and css.btt_disableTimer <= 0:
 				break
 		if css.selected_characters[side] == null:
@@ -61,7 +63,8 @@ func probe(mode):
 		var tick = main.game.current_tick
 		print("CHK ", mode, " tick ", tick, " intro ", is_instance_valid(intro), " hold ", glob.frame_advance)
 		if i < 2:
-			check(tick > previous and is_instance_valid(intro) and intro.is_visible_in_tree(), mode + " entrance overlap")
+			check(tick > previous, mode + " entrance stopped")
+			check(is_instance_valid(intro) and intro.is_visible_in_tree(), mode + " entrance overlap")
 			check(not glob.frame_advance, mode + " entrance frozen")
 			check(get_node("/root/ReplayManager").playback == (mode == "replay"), mode + " playback")
 			previous = tick

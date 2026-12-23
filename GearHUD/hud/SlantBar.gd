@@ -5,7 +5,11 @@ extends Node2D
 const FRAME = Color("4d5d68")
 const EMPTY = Color(0.043, 0.047, 0.063, 0.48)
 const INK = Color("0b0c10")
+const NOTCH = Color("d8d3dd")
 const LOST = Color("c4182a")
+const STRIVE_BACK = Color(0.05, 0.04, 0.06, 0.82)
+const TENSION_BACK = Color(0.17, 0.17, 0.20, 0.62)
+const Art = preload("res://GearHUD/Art.gd")
 
 export var size = Vector2(200, 10)
 export var lean = 3.0
@@ -19,15 +23,26 @@ var _value = 1.0
 var _lost = 0.0
 var _predicted = -1.0
 var _frame = FRAME
+var _strive = false
+var _back = STRIVE_BACK
+
+
+# Strive's own gauge: straight, frameless, shading from `highlight` at the outer edge
+# to `color` at the clock.
+func set_strive(on: bool) -> void:
+	if on != _strive:
+		_strive = on
+		update()
 
 
 # `lost` is drawn in red past the value. `predicted` shades what the turn preview
 # expects to lose; negative hides it.
 func show_values(value: float, lost := 0.0, predicted := -1.0) -> void:
 	value = clamp(value, 0.0, 1.0)
+	lost = clamp(lost, 0.0, 1.0)
 	if value != _value or lost != _lost or predicted != _predicted:
 		_value = value
-		_lost = clamp(lost, 0.0, 1.0)
+		_lost = lost
 		_predicted = predicted
 		update()
 
@@ -36,6 +51,13 @@ func set_tones(main: Color, light: Color) -> void:
 	if main != color or light != highlight:
 		color = main
 		highlight = light
+		update()
+
+
+# What shows behind an unfilled Strive gauge.
+func set_back(tone := STRIVE_BACK) -> void:
+	if tone != _back:
+		_back = tone
 		update()
 
 
@@ -53,7 +75,69 @@ func _slab(x0: float, x1: float, y0: float, y1: float, tone: Color) -> void:
 	draw_colored_polygon(PoolVector2Array([Vector2(x0 + top, y0), Vector2(x1 + top, y0), Vector2(x1 + bottom, y1), Vector2(x0 + bottom, y1)]), tone)
 
 
+# One stretch of the gauge art. Its ends keep their shape however wide the bar is.
+func _strip(x0: float, x1: float, left: Color, right: Color) -> void:
+	var tex = Art.tex("hud_gauge")
+	var tw = float(tex.get_width())
+	var half = size.x * 0.5
+	for part in [[x0, min(x1, half), 0.0], [max(x0, half), x1, tw - size.x]]:
+		if part[1] - part[0] < 0.5:
+			continue
+		var tones = []
+		var uv = []
+		for x in [part[0], part[1]]:
+			tones.append(left.linear_interpolate(right, x / size.x))
+			uv.append((x + part[2]) / tw)
+		draw_polygon(PoolVector2Array([Vector2(part[0], 0), Vector2(part[1], 0), Vector2(part[1], size.y), Vector2(part[0], size.y)]),
+			PoolColorArray([tones[0], tones[1], tones[1], tones[0]]),
+			PoolVector2Array([Vector2(uv[0], 0), Vector2(uv[1], 0), Vector2(uv[1], 1), Vector2(uv[0], 1)]), tex)
+
+
+# From one share of the bar to another, counted from its full end.
+func _share(from: float, to: float, left: Color, right: Color) -> void:
+	var w = size.x
+	if from_left:
+		_strip(round(w * from), round(w * to), left, right)
+	else:
+		_strip(round(w * (1.0 - to)), round(w * (1.0 - from)), left, right)
+
+
+# The super meter, as Strive's Tension gauge: a see-through strip with no frame. Strive's
+# line at the half is left out: a level is spent whole here, and its number is beside it.
+func _draw_tension() -> void:
+	_strip(0.0, size.x, TENSION_BACK, TENSION_BACK)
+	_share(0.0, _value, highlight, color)
+
+
+func _draw_strive() -> void:
+	if segments > 0:
+		_draw_tension()
+		return
+	# The gauge art has its corner pixels cut, so what is behind it steps round them too.
+	var w = size.x
+	var h = size.y
+	for row in [Rect2(1, -1, w - 2, 1), Rect2(0, 0, w, 1), Rect2(-1, 1, w + 2, h - 2), Rect2(0, h - 1, w, 1), Rect2(1, h, w - 2, 1)]:
+		draw_rect(row, _back)
+	if _frame != FRAME:  # a warning: low health
+		for side in [Rect2(1, -1, w - 2, 1), Rect2(1, h, w - 2, 1), Rect2(-1, 1, 1, h - 2), Rect2(w, 1, 1, h - 2),
+				Rect2(0, 0, 1, 1), Rect2(w - 1, 0, 1, 1), Rect2(0, h - 1, 1, 1), Rect2(w - 1, h - 1, 1, 1)]:
+			draw_rect(side, _frame)
+	if _lost > _value:
+		_share(_value, _lost, LOST, LOST)
+	_share(0.0, _value, highlight, color)
+	if _predicted >= 0.0 and _predicted < _value:
+		var tone = Color(0.77, 0.09, 0.16, 0.6)
+		_share(_predicted, _value, tone, tone)
+	if notch > 0.0 and notch < 1.0 and _value < 1.0:  # the big BURST covers it when full
+		var nx = round(size.x * (notch if from_left else 1.0 - notch))
+		draw_rect(Rect2(nx - 1, -1, 3, size.y + 2), INK)
+		draw_rect(Rect2(nx, -2, 1, size.y + 4), NOTCH)
+
+
 func _draw() -> void:
+	if _strive:
+		_draw_strive()
+		return
 	var w = size.x
 	var h = size.y
 	# Hollow 1px perimeter frame so the translucent EMPTY track lets the stage show through

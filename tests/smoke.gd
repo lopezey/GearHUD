@@ -10,6 +10,7 @@ func c(t):
 		" super_y=", h.get_node("P1/Super").position.y)
 func run():
 	yield(boot("Ninja", "Cowboy", {"char_distance": 20, "starting_meter": "2.0"}), "completed"); c("start: all false")
+	main.get_node("ModOptions").menu.menus["GearHUD"].set_option("counter_size", 1); main.get_node("ModOptions").menu.menus["GearHUD"].refresh_values()
 	yield(turn("GroundedPunch", null, "HSlash", null), "completed"); yield(sec(0.15), "timeout"); c("counter=True"); yield(shot("counter"), "completed")
 	yield(turn("NunChukLight", null, "Wait", null), "completed"); yield(sec(0.2), "timeout"); c("combo=True red=1"); yield(shot("combo"), "completed")
 	game.undo(); yield(sec(1.5), "timeout"); game = main.game; c("undo: combo=False counter=False red=1")

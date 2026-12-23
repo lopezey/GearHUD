@@ -43,6 +43,7 @@ func run():
 		yield(shot("options_more"), "completed")
 	win.hide()
 
+	_set("counter_size", 1)  # the full-screen one
 	# COUNTER! off: should not show on a counter hit.
 	_set("counter", false)
 	yield(boot("Ninja", "Cowboy", {"char_distance": 20, "starting_meter": "2.0"}), "completed")

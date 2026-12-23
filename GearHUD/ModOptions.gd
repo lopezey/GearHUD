@@ -3,10 +3,17 @@ extends "res://SoupModOptions/ModOptions.gd"
 
 const Art = preload("res://GearHUD/Art.gd")
 const OwnBars = preload("res://GearHUD/OwnBars.gd")
+const LookPreset = preload("res://GearHUD/LookPreset.gd")
 
 
 func _ready():
 	var page = generate_menu("GearHUD", "Gear HUD")
+
+	var preset = null
+	if Art.available():
+		preset = LookPreset.new()
+		page.add_child(preset)
+		preset.setup(page)
 
 	page.add_label("hdr_screens", "--- Screens & Compatibility ---")
 	page.add_bool("character_select", "Character select screen", true)
@@ -14,6 +21,7 @@ func _ready():
 	cs_style.add_item("Strive")
 	cs_style.add_item("GGXX Wheel")
 	cs_style.add_item("Xrd Rev 2")
+	page.add_bool("callouts_with_styles", "Keep callouts with other HUD styles", true)
 	page.add_bool("restore_fighter_hud", "Restore all custom fighter health bars", false)
 	page.add_string_single(OwnBars.KEY, "").visible = false  # filled in by the list below
 	var picker = OwnBars.new()
@@ -29,11 +37,26 @@ func _ready():
 		var hud_art = page.add_dropdown_menu("hud_art", "HUD art", 0)
 		hud_art.add_item("Game look")
 		hud_art.add_item("Guilty Gear Strive")
+		var voice = page.add_dropdown_menu("voice", "Announcer voice", 0)
+		voice.add_item("With Strive HUD art")
+		voice.add_item("Always")
+		voice.add_item("Replays only")
+		voice.add_item("Off")
 
 	page.add_label("hdr_moments", "--- Match Callouts ---")
 	page.add_bool("round_start", "Round start (Versus / DUEL 1)", true)
+	var replay_intro = page.add_dropdown_menu("replay_intro", "Replay intro", 0)
+	replay_intro.add_item("Full")
+	replay_intro.add_item("Short (no wait)")
+	replay_intro.add_item("Off")
 	page.add_bool("counter", "COUNTER!", true)
-	page.add_number_slider("counter_flash", "COUNTER! flash brightness (%)", 100, {"min_value": 0, "max_value": 100})
+	var counter_size = page.add_dropdown_menu("counter_size", "COUNTER! size", 0)
+	counter_size.add_item("By how hard it hits")
+	counter_size.add_item("Always big")
+	counter_size.add_item("Always small")
+	page.add_bool("counter_zoom", "Zoom in on big counters (replays only)", true)
+	var flash = page.add_number_slider("counter_flash", "COUNTER! flash brightness (%)", 100, {"min_value": 0, "max_value": 100})
+	flash.slider.scrollable = false  # the wheel scrolls the page, even over the slider
 	page.add_bool("ko", "KO (SLASH!)", true)
 	page.add_bool("super", "SUPER", true)
 	page.add_bool("burst", "BURST!", true)
@@ -54,6 +77,8 @@ func _ready():
 	var combo_style = page.add_dropdown_menu("combo_style", "Combo counter style", 1)
 	combo_style.add_item("Classic")
 	combo_style.add_item("Strive")
+	if Art.available():
+		page.add_bool("combo_words", "Words on Strive combo numbers", true)
 	var combo_scale = page.add_dropdown_menu("combo_scale", "Strive combo scaling", 0)
 	combo_scale.add_item("Always")
 	combo_scale.add_item("Replays only")
@@ -64,4 +89,6 @@ func _ready():
 	page.add_bool("advantage", "Frame advantage banner", true)
 	page.add_bool("last_moves", "Last move nameplates", true)
 
+	if preset != null:
+		preset.watch()
 	add_menu(page)

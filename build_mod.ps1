@@ -15,7 +15,18 @@ try {
     $count = 0
     foreach ($file in Get-ChildItem $source -Recurse -File) {
         $entry = "GearHUD/" + $file.FullName.Substring($source.Length + 1).Replace("\", "/")
-        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $entry)
+        if ($file.Extension -eq ".gd") {
+            # Comments only matter in the source. Their lines stay, blank, so that a line
+            # number in a player's log is the same here.
+            $text = [System.IO.File]::ReadAllText($file.FullName) -replace "`r", ""
+            $text = $text -replace "(?m)^[ \t]*#.*$", "" -replace "(?m)[ \t]+$", ""
+            $writer = New-Object System.IO.StreamWriter($zip.CreateEntry($entry).Open())
+            $writer.Write($text)
+            $writer.Dispose()
+        }
+        else {
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $entry)
+        }
         $count++
     }
 }

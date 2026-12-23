@@ -8,7 +8,7 @@
 [node name="Health" type="Node2D" parent="."]
 position = Vector2( 58, 18 )
 script = ExtResource( 1 )
-size = Vector2( 220, 10 )
+size = Vector2( 224, 10 )
 color = Color( 1, 0.8314, 0.0824, 1 )
 highlight = Color( 1, 0.949, 0.2275, 1 )
 
@@ -63,7 +63,7 @@ polygon = PoolVector2Array( 72, 34, 71.5, 38.45, 70.02, 42.68, 67.64, 46.47, 64.
 [node name="Burst" type="Node2D" parent="."]
 position = Vector2( 197, 31 )
 script = ExtResource( 1 )
-size = Vector2( 77, 10 )
+size = Vector2( 81, 10 )
 color = Color( 0.1137, 0.5529, 0.9608, 1 )
 highlight = Color( 0.3333, 0.7216, 1, 1 )
 notch = 0.75

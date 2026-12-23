@@ -4,10 +4,12 @@ extends Node2D
 #   Phase 2: Arched DUEL + center-out narrator bar -> crimson "1" slam ->
 #            broken gear ring expands & slowly rotates clockwise -> quick fade
 #   Phase 3: Clean beat -> LET'S / ROCK! burst with cyan/magenta zigzags,
-#            radial impact glow, and expanding broken gear ring.
+#            and an expanding broken gear ring.
 # With HUD art set to Strive, the gears, lightning and big words come from GearHUD/art.
-# Otherwise the words are typed out and there are no gears.
+# Otherwise the words are typed out, with the mod's own gears and lightning.
 # Build later phases during Versus, away from the first match frame.
+
+signal called(line)  # when the announcer should speak
 
 var _vs = Node2D.new()
 var _vs_top = Node2D.new()
@@ -25,13 +27,13 @@ var _duel_fin_r = Node2D.new()
 var _duel_narr = Node2D.new()
 
 var _rock = Node2D.new()
-var _rock_glow = Node2D.new()
 var _rock_ring = Node2D.new()
 var _rock_zaps = []
 var _rock_text = Node2D.new()
 
 var strive = false  # the Guilty Gear typeface; set before adding to the tree
 var art = false     # the Guilty Gear gears, lightning and words; likewise
+var brief = false   # only LET'S ROCK!, for replays
 var _elapsed = 0.0
 var _duel_built = false
 var _rock_built = false
@@ -40,6 +42,7 @@ var _p2_name = "P2"
 
 const Art = preload("res://GearHUD/Art.gd")
 const RED = "d81b2a"
+const GEAR = Color(0.2235, 0.2627, 0.302)  # as the spikes round the clock
 const CYAN = Color("14c8be")
 const MAGENTA = Color("e81c5a")
 const P1_COLOR = "aca2ff"
@@ -126,6 +129,51 @@ func _build_name(root, text: String, x: float, line_y: float, tint: String, max_
 	_word(root, text, size, x, y, "ffffff", 0, max_w, align_mode, true)
 
 
+# A broken gear for the pixel look. Real shapes instead of a picture, so its edges stay clean
+# while it turns. Each piece is [from, to, pushed out], in degrees clockwise from the right.
+func _build_gear(root: Node2D, inner: float, outer: float, tip: float, teeth: int, pieces: Array) -> void:
+	var step = 360.0 / teeth
+	for piece in pieces:
+		var pts = PoolVector2Array()
+		var last = piece[0]
+		pts.append(_spoke(inner, last))
+		pts.append(_spoke(lerp(inner, outer, 0.5), last - 3))  # snapped, not cut
+		pts.append(_spoke(outer, last))
+		for i in range(int(ceil((piece[0] + step * 0.26) / step)), int(floor((piece[1] - step * 0.26) / step)) + 1):
+			var mid = i * step
+			while last + 5 < mid - step * 0.26:
+				last += 5
+				pts.append(_spoke(outer, last))
+			pts.append(_spoke(outer, mid - step * 0.26))
+			pts.append(_spoke(tip, mid - step * 0.18))
+			pts.append(_spoke(tip + 1, mid))
+			pts.append(_spoke(tip, mid + step * 0.18))
+			pts.append(_spoke(outer, mid + step * 0.26))
+			last = mid + step * 0.26
+		while last + 5 < piece[1]:
+			last += 5
+			pts.append(_spoke(outer, last))
+		pts.append(_spoke(outer, piece[1]))
+		pts.append(_spoke(lerp(inner, outer, 0.5), piece[1] - 3))
+		pts.append(_spoke(inner, piece[1]))
+		last = piece[1]
+		while last - 5 > piece[0]:
+			last -= 5
+			pts.append(_spoke(inner, last))
+		_poly(root, pts, GEAR).position = _spoke(piece[2], (piece[0] + piece[1]) * 0.5)
+
+
+# A long splinter through the break: a point at both ends.
+func _build_shard(root: Node2D, angle: float, from: float, to: float, half: float) -> void:
+	var wide = lerp(from, to, 0.42)
+	var side = _spoke(half, angle + 90)
+	_poly(root, PoolVector2Array([_spoke(from, angle), _spoke(wide, angle) + side, _spoke(to, angle), _spoke(wide, angle) - side]), GEAR)
+
+
+func _spoke(radius: float, degrees: float) -> Vector2:
+	return Vector2.RIGHT.rotated(deg2rad(degrees)) * radius
+
+
 func _build_finial(root: Node2D) -> void:
 	_poly(root, PoolVector2Array([
 		Vector2(-5, 0), Vector2(0, -4), Vector2(5, 0), Vector2(0, 4)
@@ -153,9 +201,17 @@ func _ready() -> void:
 	_duel.add_child(_duel_narr)
 
 	add_child(_rock)
-	_rock.add_child(_rock_glow)
 	_rock.add_child(_rock_ring)
 	_rock.add_child(_rock_text)
+
+	_duel.visible = false
+	_rock.visible = false
+	if brief:
+		_duel_built = true
+		_prepare_rock()
+		_elapsed = ROCK_START - 0.001
+		_process(0.0)
+		return
 
 	# --- PHASE 1: VERSUS ---
 	_build_versus_gear()
@@ -174,8 +230,6 @@ func _ready() -> void:
 	_rect(_vs_bot, 484, 180, 2, 10, Color(1, 1, 1, 0.92))
 	_word(_vs_bot, "BRIMMING WITH COUNTLESS POSSIBILITY", 9, 477, 179, Color(1, 1, 1, 0.72), 1, 0.0, 1)
 
-	_duel.visible = false
-	_rock.visible = false
 	_process(0.0)
 
 
@@ -195,6 +249,10 @@ func _prepare_duel() -> void:
 	_duel_ring.position = Vector2(320, 164)
 	if art:
 		_duel_ring.add_child(Art.sprite("gear_duel"))
+	else:
+		_build_gear(_duel_ring, 54, 64, 77, 10, [[-60, 50, 0], [57, 122, 4], [129, 230, 2]])
+		_build_shard(_duel_ring, 198, 28, 98, 5)
+		_build_shard(_duel_ring, 54, 34, 112, 6)
 
 	_duel_num.position = Vector2(320, 164)
 	# Solid black drop shadow + crimson "1"
@@ -219,27 +277,29 @@ func _prepare_duel() -> void:
 
 func _prepare_rock() -> void:
 	_rock_built = true
-	_rock_glow.position = Vector2(320, 160)
-	for g in [[112.0, Color(0.95, 0.35, 0.58, 0.24)], [70.0, Color(1.0, 0.85, 0.92, 0.32)]]:
-		var disc = PoolVector2Array()
-		for i in range(28):
-			disc.append(Vector2.RIGHT.rotated(TAU * i / 28.0) * g[0])
-		_poly(_rock_glow, disc, g[1])
 	# Four frames of lightning, from jagged to flat, mirrored in from both screen edges.
-	for i in range(4 if art else 0):
+	for i in range(4):
 		var pair = Node2D.new()
 		pair.visible = false
 		pair.position = Vector2(320, 170)
 		for side in [-1, 1]:
-			var bolt = Art.sprite("zap%d" % (i + 1), Vector2(side * 320, 0), CYAN if side < 0 else MAGENTA)
+			var bolt = Sprite.new()
+			bolt.texture = Art.tex("zap%d" % (i + 1)) if art else Art.pixel_tex("zap%d" % (i + 1))
+			bolt.position.x = side * 320
+			bolt.modulate = CYAN if side < 0 else MAGENTA
 			bolt.offset.x = bolt.texture.get_width() * 0.5
 			bolt.scale = Vector2(-side, 1)
 			pair.add_child(bolt)
 		_rock_zaps.append(pair)
-		_rock.add_child_below_node(_rock_glow, pair)
+		_rock.add_child(pair)
+		_rock.move_child(pair, 0)
 	_rock_ring.position = Vector2(320, 160)
 	if art:
 		_rock_ring.add_child(Art.sprite("gear_rock"))
+	else:
+		_build_gear(_rock_ring, 84, 97, 115, 10, [[84, 172, 3], [178, 226, 5], [232, 378, 0]])
+		_build_shard(_rock_ring, 229, 52, 150, 8)
+		_build_shard(_rock_ring, 20, 74, 132, 5)
 
 	_rock_text.position = Vector2(320, 160)
 	if art:
@@ -251,7 +311,12 @@ func _prepare_rock() -> void:
 
 
 func _process(delta: float) -> void:
+	var before = _elapsed
 	_elapsed += delta
+	if before < DUEL_START and _elapsed >= DUEL_START:
+		emit_signal("called", "duel_1")
+	if before < ROCK_START and _elapsed >= ROCK_START:
+		emit_signal("called", "lets_rock")
 	if not _duel_built and _elapsed >= 0.35:
 		_prepare_duel()
 	if not _rock_built and _elapsed >= 0.85:
@@ -317,7 +382,6 @@ func _process(delta: float) -> void:
 		# 1. Initial impact slam (0..0.06s), then steady hold until exit_start (~0.59s)
 		var slam = min(1.0, rt / 0.06)
 		var impact_zoom = 1.0 + 0.24 * pow(1.0 - slam, 2)
-		_rock_glow.modulate.a = clamp(1.0 - rt / 0.22, 0.0, 1.0)
 		# 2. Cyan/magenta lightning flattens out over ~0.2s, then vanishes before the hold
 		var frame = int(rt / 0.05)
 		for i in range(_rock_zaps.size()):

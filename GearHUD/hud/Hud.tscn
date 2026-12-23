@@ -94,9 +94,9 @@ align = 0
 text = ""
 
 [node name="BurstText1" type="Label" parent="."]
-margin_left = 200.0
+margin_left = 202.0
 margin_top = 32.0
-margin_right = 277.0
+margin_right = 279.0
 margin_bottom = 43.0
 mouse_filter = 2
 custom_colors/font_color = Color( 0.9569, 0.9451, 0.9098, 1 )
@@ -105,9 +105,9 @@ align = 1
 text = "BURST!!"
 
 [node name="HpText1" type="Label" parent="."]
-margin_left = 192.0
+margin_left = 196.0
 margin_top = 18.0
-margin_right = 274.0
+margin_right = 278.0
 margin_bottom = 32.0
 mouse_filter = 2
 custom_colors/font_color = Color( 0.9569, 0.9451, 0.9098, 1 )
@@ -137,9 +137,9 @@ align = 2
 text = ""
 
 [node name="BurstText2" type="Label" parent="."]
-margin_left = 363.0
+margin_left = 361.0
 margin_top = 32.0
-margin_right = 440.0
+margin_right = 438.0
 margin_bottom = 43.0
 mouse_filter = 2
 custom_colors/font_color = Color( 0.9569, 0.9451, 0.9098, 1 )
@@ -148,9 +148,9 @@ align = 1
 text = "BURST!!"
 
 [node name="HpText2" type="Label" parent="."]
-margin_left = 366.0
+margin_left = 362.0
 margin_top = 18.0
-margin_right = 448.0
+margin_right = 444.0
 margin_bottom = 32.0
 mouse_filter = 2
 custom_colors/font_color = Color( 0.9569, 0.9451, 0.9098, 1 )

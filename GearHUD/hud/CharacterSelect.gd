@@ -442,9 +442,6 @@ func _roster():
 func side_tint(i):
 	return P1_COLOR if int(clamp(i,0,1)) == 0 else P2_COLOR
 
-func _side_edge(i):
-	return P1_COLOR if int(clamp(i,0,1)) == 0 else P2_COLOR
-
 func _hint_tab(left,col):
 	var d = 1 if left else -1
 	var hx = 18 if left else 510

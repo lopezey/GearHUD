@@ -1,5 +1,6 @@
 extends Node2D
-# Keep every callout near its player's edge. Holds are in real seconds.
+# Every callout lands in the same spot: near its player's edge, between the health bar
+# and the combo number, which leaves room for it. Holds are in real seconds.
 const KINDS = {
 	"super": ["SUPER!", 1.4, Color("d8388a"), Color("ff8fd0")],
 	"burst": ["BURST!", 1.2, Color("d99b00"), Color("1d8df5")],
@@ -8,20 +9,24 @@ const KINDS = {
 	"whiff": ["WHIFF", 1.0, Color("39434d"), Color("6b7a86")]
 }
 const MAX_WIDTH = 144.0
+const TOP = 59.0
 export(Font) var small_font = null
 export(Font) var tag_font = null
 export var flip = false
 const Art = preload("res://GearHUD/Art.gd")
 var strive = true
+var art = false
+var _logo: Sprite = null
 var _kind = ""
 var _tween: SceneTreeTween
 
 
 func _ready() -> void:
 	visible = false
+	z_index = 10  # over big combo numbers, and the extras some fighters keep up there
 
 
-func show_kind(kind: String, combo_bottom = 0.0, text_override: String = "", tag: String = "", style := 0) -> void:
+func show_kind(kind: String, below := 0.0, text_override: String = "", tag: String = "", style := 0) -> void:
 	if visible and kind in ["whiff", "cancel"] and _kind in ["super", "burst", "parry"]:
 		return
 	clear()
@@ -32,12 +37,13 @@ func show_kind(kind: String, combo_bottom = 0.0, text_override: String = "", tag
 	var big = not compact and kind in ["super", "burst", "parry"]
 	var font = small_font if big and small_font.get_string_size(title).x <= MAX_WIDTH else tag_font
 	var ink = Color("ffd657") if not compact else Color("f4f1e8")
-	var cb = 150.0 if (combo_bottom is bool and combo_bottom) else (float(combo_bottom) if not (combo_bottom is bool) else 0.0)
-	var pad = 16.0 if not tag.empty() else 6.0
-	var y = 106.0
-	if cb > 0.0:
-		y = round(cb + pad) if (cb + pad) <= 186.0 else (84.0 if not tag.empty() else 72.0)
+	# `below` is the foot of a side COUNTER that is still up.
+	var y = max(TOP, below) + (12.0 if not tag.empty() else 0.0)
 	var width = _place($Word, title, font, Color("c9d0d6") if kind == "whiff" else ink, y)
+	var logo = art and kind == "burst" and not compact
+	$Word.visible = not logo
+	if logo:
+		_show_logo(y)
 	$Tag.visible = not tag.empty()
 	if $Tag.visible:
 		_place($Tag, tag, tag_font, Color("ffd415") if compact else Color("f4f1e8"), y - 12)
@@ -58,6 +64,16 @@ func show_kind(kind: String, combo_bottom = 0.0, text_override: String = "", tag
 	_tween.tween_property(self, "modulate:a", 0.0, 0.17)
 	_tween.parallel().tween_property(self, "position:x", offset, 0.17)
 	_tween.tween_callback(self, "hide")
+
+
+# The BURST lettering from Strive, in place of the typed word.
+func _show_logo(y: float) -> void:
+	if _logo == null:
+		_logo = Art.sprite("burst_big")
+		_logo.centered = false
+		add_child(_logo)
+	_logo.position = Vector2(628 - _logo.texture.get_width() if flip else 12, y - 4)
+	_logo.visible = true
 
 
 func _place(label, title, font, ink, y):
@@ -81,6 +97,8 @@ func clear() -> void:
 	for old in $Bands.get_children():
 		$Bands.remove_child(old)
 		old.queue_free()
+	if _logo != null:
+		_logo.visible = false
 	visible = false
 
 

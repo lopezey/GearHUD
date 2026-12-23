@@ -37,6 +37,58 @@ static func tex(name: String) -> Texture:
 	return CACHE[name]
 
 
+# The game look's own paint and lightning, for SLASH!. Drawn once, in two-pixel blocks.
+static func pixel_tex(name: String) -> Texture:
+	var key = "pixel_" + name
+	if not CACHE.has(key):
+		var rng = RandomNumberGenerator.new()  # never the match's own
+		var image = Image.new()
+		if name == "splatter":
+			rng.seed = 11
+			image.create(200, 200, false, Image.FORMAT_RGBA8)
+			image.lock()
+			_blot(image, Vector2(100, 100), 21)
+			for i in range(22):
+				var way = Vector2.RIGHT.rotated(TAU * i / 22.0 + rng.randf_range(-0.12, 0.12))
+				_blot(image, Vector2(100, 100) + way * rng.randf_range(17, 23), rng.randf_range(3, 7))
+			for i in range(110):
+				var far = rng.randf()
+				var way = Vector2.RIGHT.rotated(rng.randf() * TAU)
+				_blot(image, Vector2(100, 100) + way * (27 + 68 * far * far), rng.randf_range(0.4, 3.2 - 2.0 * far))
+		else:
+			var frame = int(name.right(3))
+			rng.seed = 40 + frame
+			var wide = 83 if frame == 1 else 165
+			image.create(wide, 41, false, Image.FORMAT_RGBA8)
+			image.lock()
+			for strand in range(3 if frame < 4 else 2):
+				var reach = [15, 13, 8, 4][frame - 1] * (1.0 if strand == 0 else 0.7)
+				var from = Vector2(0, 20)
+				while from.x < wide - 1:
+					var to = Vector2(min(wide - 1, from.x + rng.randi_range(6, 17)), 20 + rng.randf_range(-reach, reach))
+					# Thick where it enters the screen, and only in the main strand.
+					var thick = 1 if strand > 0 or frame == 4 else int(1 + 4 * (1.0 - to.x / wide))
+					for x in range(int(from.x), int(to.x) + 1):
+						var y = int(lerp(from.y, to.y, (x - from.x) / max(1.0, to.x - from.x)))
+						for row in range(y - thick / 2, y - thick / 2 + thick):
+							if row >= 0 and row < 41:
+								image.set_pixel(x, row, Color.white)
+					from = to
+		image.unlock()
+		image.resize(image.get_width() * 2, image.get_height() * 2, Image.INTERPOLATE_NEAREST)
+		var texture = ImageTexture.new()
+		texture.create_from_image(image, 0)
+		CACHE[key] = texture
+	return CACHE[key]
+
+
+static func _blot(image: Image, at: Vector2, radius: float) -> void:
+	for y in range(int(max(0, at.y - radius)), int(min(199, at.y + radius)) + 1):
+		for x in range(int(max(0, at.x - radius)), int(min(199, at.x + radius)) + 1):
+			if Vector2(x, y).distance_to(at) <= radius:
+				image.set_pixel(x, y, Color.white)
+
+
 static func sprite(name: String, at := Vector2.ZERO, tint := Color.white) -> Sprite:
 	var s = Sprite.new()
 	s.texture = tex(name)
