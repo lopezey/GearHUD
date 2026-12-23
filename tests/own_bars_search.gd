@@ -53,6 +53,16 @@ func run():
 	yield(_type(picker, ""), "completed")
 	var saved = picker.names(page.current_values.get("own_bars"))
 	print("CHK none ", none, " back ", _shown(picker).size(), " saved ", saved)
-	var good = all.size() > 2 and kirin == ["Kirin"] and other == ["H4CK3R"] and none and _shown(picker) == all and saved == ["Kirin"]
+	# Folding the list keeps the picks.
+	yield(shot("list_open"), "completed")
+	picker._toggle.pressed = false
+	yield(sec(0.2), "timeout")
+	yield(shot("list_folded"), "completed")
+	var folded = not picker._rows.is_visible_in_tree() and picker._hint.text == "Show" and picker.names(page.current_values.get("own_bars")) == saved and picker._toggle.text.ends_with("(1)")
+	picker._toggle.pressed = true
+	yield(sec(0.2), "timeout")
+	folded = folded and picker._rows.is_visible_in_tree() and picker._hint.text == "Hide"
+	print("CHK folds and keeps picks ", folded)
+	var good = folded and all.size() > 2 and kirin == ["Kirin"] and other == ["H4CK3R"] and none and _shown(picker) == all and saved == ["Kirin"]
 	print("CHK search ", "PASS" if good else "FAIL")
 	get_tree().quit(0 if good else 1)
