@@ -26,7 +26,7 @@ def play(side, stock):
     out = subprocess.run(cmd, cwd=home, env=dict(os.environ, GEAR_NET=side, GEAR_PORT="47811"), capture_output=True, text=True).stdout
     turns = open(os.path.join(home, ".sandbox", "shots", "turns.txt")).read().split("\n")[:-1]
     print("==", side, "\n" + "\n".join(l for l in out.split("\n") if l.startswith(("CHK FAIL", "CHK finished", "CHK online", "last steps", "exit"))))
-    return turns, "CHK online done" in out
+    return turns, "online done" in out  # an exit message can land in the middle of the line
 
 
 if __name__ == "__main__":
