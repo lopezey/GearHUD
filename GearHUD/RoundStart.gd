@@ -369,7 +369,7 @@ func _process(delta: float) -> void:
 			var rt = _elapsed - DUEL_RING_IN
 			var re = min(1.0, rt / 0.12)
 			_duel_ring.scale = Vector2.ONE * (0.68 + 0.32 * (1.0 - pow(1.0 - re, 3)))
-			_duel_ring.rotation = rt * 0.28
+			_duel_ring.rotation = rt * 1.1  # about 50 degrees while it shows
 			_duel_ring.modulate.a = min(1.0, re * 4.0)
 
 		# Crisp opacity fade-out across ~4 frames at DUEL_END

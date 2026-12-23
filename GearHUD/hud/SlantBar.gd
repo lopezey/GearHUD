@@ -17,7 +17,7 @@ export var color = Color.yellow
 export var highlight = Color.white
 export var notch = -1.0
 export var from_left = false
-export var segments = 0
+export var tension = false  # the super meter, which the Strive look draws its own way
 
 var _value = 1.0
 var _lost = 0.0
@@ -110,7 +110,7 @@ func _draw_tension() -> void:
 
 
 func _draw_strive() -> void:
-	if segments > 0:
+	if tension:
 		_draw_tension()
 		return
 	# The gauge art has its corner pixels cut, so what is behind it steps round them too.
@@ -156,10 +156,6 @@ func _draw() -> void:
 		_slab(0, x, 1, 3, hi_c)
 		if _predicted >= 0.0 and _predicted < _value:
 			_slab(round(w * _predicted), x, 0, h, Color(0.77, 0.09, 0.16, 0.6))
-		if segments > 1:
-			for s in range(1, segments):
-				var sx = round(w * float(s) / float(segments))
-				_slab(sx, sx + 1, 0, h, INK)
 		if notch > 0.0 and notch < 1.0:
 			var nx = round(w * notch)
 			_slab(nx - 1, nx + 2, -1, h + 1, INK)
@@ -172,10 +168,6 @@ func _draw() -> void:
 	_slab(x, w, 1, 3, hi_c)
 	if _predicted >= 0.0 and _predicted < _value:
 		_slab(x, round(w * (1.0 - _predicted)), 0, h, Color(0.77, 0.09, 0.16, 0.6))
-	if segments > 1:
-		for s in range(1, segments):
-			var sx = round(w * float(s) / float(segments))
-			_slab(sx, sx + 1, 0, h, INK)
 	if notch > 0.0 and notch < 1.0:
 		var nx = round(w * (1.0 - notch))
 		_slab(nx - 1, nx + 2, -1, h + 1, INK)
