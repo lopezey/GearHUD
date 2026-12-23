@@ -24,6 +24,11 @@ const NINJA = preload("res://characters/stickman/sprites/idle.png")
 const SUPER_BOTTOM = 274.0
 # Keep the level texture and the meter clear of the raised category tips.
 const ACTION_CLEARANCE = 17.0
+# Flush under the burst bar, like the base game: same width, sharing its bottom edge and
+# carrying on its slant. The last move drops below it.
+const SUPER_TOP = Vector2(193, 44)
+const SUPER_TOP_WIDTH = 77.0
+const LETHAL_TONES = [Color.white, Color("ffd415")]
 const TRAIL_SPEED = 1.0  # share of the bar per second
 const LEVEL_TEX = [
 	preload("res://ui/SuperLevels/super_level1.png"),
@@ -42,6 +47,7 @@ const NAME_WIDTH = 114.0
 const BAR_NAME_SHADER = preload("res://GearHUD/hud/BarName.gdshader")
 
 const Art = preload("res://GearHUD/Art.gd")
+const COMBO = preload("res://GearHUD/hud/Combo.tscn")
 
 var _trail = {1: 1.0, 2: 1.0}
 var _shown = {1: true, 2: true}
@@ -55,6 +61,12 @@ var _strive_art = null
 var _backings = []
 var _super_bottom = SUPER_BOTTOM
 var _super_y = SUPER_BOTTOM - ACTION_CLEARANCE
+var _super_top = false
+var _bottom_away = 0.0
+var _super_home = {}
+var _lethal = {}
+var _loose = null  # the combo counters shown while the rest of the HUD is hidden
+var _loose_look = null
 var _pulse_t = 0.0
 
 
@@ -84,6 +96,24 @@ func _ready() -> void:
 		move_child(smudge, lbl.get_index())
 		VisualServer.canvas_item_set_z_index(smudge.get_canvas_item(), 1)
 		_smudges[side] = smudge
+		var sup = get_node("P%d/Super" % side)
+		_super_home[side] = [sup.position.x, sup.size.x, get_node("Level%d" % side).rect_position.x]
+		_lethal[side] = _lethal_label(side)
+
+
+# Sits on the end of the health bar nearest the clock, where the last of the health is.
+func _lethal_label(side: int) -> Label:
+	var label = Label.new()
+	label.name = "Lethal%d" % side
+	label.text = "LETHAL!"
+	label.align = Label.ALIGN_CENTER
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	label.add_font_override("font", Art.font(false, 9, 1, Color.black))
+	add_child(label)
+	label.rect_size = Vector2(64, 14)
+	label.rect_position = Vector2(212 if side == 1 else 364, 18)
+	label.visible = false
+	return label
 
 
 # With HUD art set to Strive: black Guilty Gear silhouettes, placed as in Strive: a crest whose ring is the clock, a
@@ -145,6 +175,7 @@ func _set_font(strive: bool) -> void:
 		_fit_name(side)
 		Art.restyle(get_node("BurstText%d" % side), strive, 1, true)
 		Art.restyle(get_node("HpText%d" % side), strive)
+		Art.restyle(_lethal[side], strive)
 		get_node("P%d/Icons" % side).set_strive(strive)
 		get_node("Popup%d" % side).strive = strive
 		get_node("Combo%d" % side).set_strive(strive)
@@ -168,6 +199,7 @@ func show_side(side: int, on: bool) -> void:
 	for part in ["P%d", "Name%d", "HpText%d", "Level%d", "BurstText%d"]:
 		get_node(part % side).visible = on
 	_smudges[side].visible = on
+	_lethal[side].visible = false
 	_shown[side] = on
 
 
@@ -190,12 +222,20 @@ func show_state(state: Dictionary, snap: bool, delta: float) -> void:
 		_set_art(art)
 		for side in [1, 2]:
 			get_node("Combo%d" % side).set_art(art)
+	var top = state.get("super_top", false)
+	if top != _super_top:
+		_super_top = top
+		_move_super()
+	_bottom_away = state.get("bottom_away", 0.0)
 	_place_super(state, snap, delta)
+	var combo_on = state.get("combo_on", true)
 	for side in [1, 2]:
-		_show_player(side, state[side], state.get("combo_style", 0), state.get("combo_scale", true), snap, delta)
+		if not combo_on:
+			get_node("Combo%d" % side).show_combo(0, 0, true)
+		_show_player(side, state[side], state.get("combo_style", 0), state.get("combo_scale", true), combo_on, snap, delta)
 
 
-func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool, snap: bool, delta: float) -> void:
+func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool, combo_on: bool, snap: bool, delta: float) -> void:
 	var s = get_node("P%d" % side)
 	# The red section waits at the pre-combo value, then drains once the combo ends.
 	if snap or p.trail >= _trail[side]:
@@ -242,6 +282,13 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	var hp_lbl = get_node("HpText%d" % side)
 	if hp_lbl.text != p.hp_text:
 		hp_lbl.text = p.hp_text
+	var lethal = p.get("lethal", false) and _shown[side]
+	hp_lbl.visible = _shown[side] and not lethal
+	_lethal[side].visible = lethal
+	if lethal:
+		var tone = LETHAL_TONES[int(_pulse_t * 5.0) % 2]
+		if _lethal[side].get_color("font_color") != tone:
+			_lethal[side].add_color_override("font_color", tone)
 	var name_label = get_node("Name%d" % side)
 	var up_name = p.name.to_upper()
 	if name_label.text != up_name:
@@ -267,9 +314,54 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	if _last_level[side] != lvl_idx:
 		_last_level[side] = lvl_idx
 		get_node("Level%d" % side).texture = LEVEL_TEX[lvl_idx]
-	get_node("Combo%d" % side).show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale, p.get("combo_dmg_text", ""))
-	s.get_node("Super").position.y = _super_y
-	get_node("Level%d" % side).rect_position.y = _super_y - 9
+	if combo_on:
+		get_node("Combo%d" % side).show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale, p.get("combo_dmg_text", ""))
+	var super_y = SUPER_TOP.y if _super_top else _super_y + _bottom_away
+	s.get_node("Super").position.y = super_y
+	get_node("Level%d" % side).rect_position.y = super_y - (7 if _super_top else 9)
+
+
+func _move_super() -> void:
+	for side in [1, 2]:
+		var sup = get_node("P%d/Super" % side)
+		var home = _super_home[side]
+		sup.position.x = SUPER_TOP.x if _super_top else home[0]
+		sup.size.x = SUPER_TOP_WIDTH if _super_top else home[1]
+		sup.update()
+		var level = get_node("Level%d" % side)
+		var x = SUPER_TOP.x + SUPER_TOP_WIDTH - 9
+		level.rect_position.x = home[2] if not _super_top else (x if side == 1 else 640 - x - level.rect_size.x)
+
+
+# F1 hides the whole HUD. For recording, a replay can keep just the combo counter: a second
+# pair of counters outside the hidden part. `layer` is null when they should not show.
+func show_loose_combo(state: Dictionary, layer, snap: bool) -> void:
+	if layer == null:
+		if is_instance_valid(_loose) and _loose.visible:
+			_loose.visible = false
+			for counter in _loose.get_children():
+				counter.show_combo(0, 0, true)
+		return
+	if not is_instance_valid(_loose):
+		_loose_look = null
+		_loose = Control.new()
+		_loose.name = "GearLooseCombo"
+		_loose.mouse_filter = MOUSE_FILTER_IGNORE
+		for side in [1, 2]:
+			var counter = COMBO.instance()
+			counter.flip = get_node("Combo%d" % side).flip
+			_loose.add_child(counter)
+		layer.add_child(_loose)
+	_loose.visible = true
+	_loose.rect_position = rect_position
+	for side in [1, 2]:
+		var counter = _loose.get_child(side - 1)
+		var p = state[side]
+		if _loose_look != [_strive, _strive_art]:
+			counter.set_strive(bool(_strive))
+			counter.set_art(bool(_strive_art))
+		counter.show_combo(p.combo, p.combo_damage, snap, state.combo_style, state.combo_scale, p.combo_dmg_text)
+	_loose_look = [_strive, _strive_art]
 
 
 # Super holds still above the spot where the action buttons appear, even while a turn

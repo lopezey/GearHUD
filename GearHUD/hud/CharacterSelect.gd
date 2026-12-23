@@ -14,6 +14,8 @@ const ICE = Color("9fe0ff")
 const P1_WING = Color("221c38")
 const P2_WING = Color("38141c")
 const COUNT = 24
+const CARD = 72  # width of a roster card
+const HALF = CARD / 2
 var css
 var art
 var search
@@ -430,11 +432,11 @@ func _roster():
 			continue
 		var row = j/8
 		var cols = min(8,total-row*8)
-		var x = 320+(j%8)*60-(cols-1)*30+int((min(3,ceil(total/8.0))-1-2*row)*12)
+		var x = 320+(j%8)*(CARD+4)-(cols-1)*(HALF+2)+int((min(3,ceil(total/8.0))-1-2*row)*6)
 		var y = 220+row*37
 		_save(b,"rect_position")
-		_apply_value(b,"rect_scale",Vector2(56,34)/b.rect_size)
-		b.rect_global_position = to_global(Vector2(x-28,y))
+		_apply_value(b,"rect_scale",Vector2(CARD,34)/b.rect_size)
+		b.rect_global_position = to_global(Vector2(x-HALF,y))
 		cards.append([b,x,y])
 
 func side_tint(i):
@@ -497,17 +499,17 @@ func _draw_codex_prompt(prompt,x,y):
 	var play_btn = prompt.get_node_or_null("PlayButton")
 	var active_col = side_tint(css.current_player-1)
 	var active_wing = P1_WING if css.current_player == 1 else P2_WING
-	_bar(x-29,y,56,34,3,active_col)
-	_bar(x-28,y+1,54,32,3,INK)
+	_bar(x-HALF-1,y,CARD,34,3,active_col)
+	_bar(x-HALF,y+1,CARD-2,32,3,INK)
 	var opt_dis = opt_btn != null and opt_btn.disabled
 	var opt_hot = opt_btn != null and not opt_dis and (opt_btn.is_hovered() or opt_btn.has_focus())
-	_bar(x-27,y+2,52,14,2,active_col if opt_hot else (Color("282b34") if opt_dis else Color("414552")))
-	_bar(x-26,y+3,50,12,2,active_wing if opt_hot else Color("14161e"))
-	_text("OPTIONS",x,y+9,48,Color("6e7280") if opt_dis else (Color.white if opt_hot else ICE))
+	_bar(x-HALF+1,y+2,CARD-4,14,2,active_col if opt_hot else (Color("282b34") if opt_dis else Color("414552")))
+	_bar(x-HALF+2,y+3,CARD-6,12,2,active_wing if opt_hot else Color("14161e"))
+	_text("OPTIONS",x,y+9,CARD-8,Color("6e7280") if opt_dis else (Color.white if opt_hot else ICE))
 	var play_hot = play_btn != null and (play_btn.is_hovered() or play_btn.has_focus())
-	_bar(x-27,y+18,52,14,2,Color("5eff8f") if play_hot else Color("28c85a"))
-	_bar(x-26,y+19,50,12,2,Color("1c4a2b") if play_hot else Color("102418"))
-	_text("PLAY!",x,y+25,48,Color.white if play_hot else Color("5eff8f"))
+	_bar(x-HALF+1,y+18,CARD-4,14,2,Color("5eff8f") if play_hot else Color("28c85a"))
+	_bar(x-HALF+2,y+19,CARD-6,12,2,Color("1c4a2b") if play_hot else Color("102418"))
+	_text("PLAY!",x,y+25,CARD-8,Color.white if play_hot else Color("5eff8f"))
 
 func _card(b,x,y,picks):
 	var tag = ""
@@ -521,8 +523,8 @@ func _card(b,x,y,picks):
 		c = side_tint(0 if tag.begins_with("1") else 1)
 		bg = c.darkened(0.65)
 	var k = 2 if hot or tag!="" else 1
-	_bar(x-29,y,56,34,3,c)
-	_bar(x-29+k,y+k,56-2*k,34-2*k,3,bg)
+	_bar(x-HALF-1,y,CARD,34,3,c)
+	_bar(x-HALF-1+k,y+k,CARD-2*k,34-2*k,3,bg)
 	var figure = b.get_node_or_null("CCFigureClip/Figure") if _other else null
 	var icon = figure if figure != null else b.get_node_or_null("ClipContents/TextureRect")
 	if icon != null and icon.texture != null:
@@ -533,17 +535,17 @@ func _card(b,x,y,picks):
 		var tint = Color.white
 		tint.a = b.modulate.a * (figure.self_modulate.a if figure != null else 1.0)
 		draw_texture_rect_region(tex,dest,r,tint)
-	_bar(x-28,y+24,54,10,1,INK)
+	_bar(x-HALF,y+24,CARD-2,10,1,INK)
 	var dim = b.modulate.a < 0.5 or (b.disabled and css.go_button.disabled and tag=="")
-	_text(b.text,x,y+29,53,Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE))
+	_text(b.text,x,y+29,CARD-3,Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE))
 	var prompt = b.get_node_or_null("CharSelectOptionsPrompt")
 	if prompt != null and prompt.visible:
 		_draw_codex_prompt(prompt,x,y)
 		return
 	var star = b.get_node_or_null("CCStar") if _other else null
 	if star != null and star.visible:
-		_bar(x+12,y,14,12,3,INK)
-		draw_set_transform(Vector2(x+15,y+1),0,Vector2.ONE)
+		_bar(x+HALF-16,y,14,12,3,INK)
+		draw_set_transform(Vector2(x+HALF-13,y+1),0,Vector2.ONE)
 		for part in star.get_children():
 			if part is Polygon2D:draw_colored_polygon(part.polygon,part.color)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
@@ -551,7 +553,7 @@ func _card(b,x,y,picks):
 		for ch in tag:
 			var p1_tag = ch == "1"
 			var tc = P1_COLOR if p1_tag else P2_COLOR
-			var bx = x - 30 if p1_tag else x + 15
+			var bx = x - HALF - 2 if p1_tag else x + HALF - 13
 			var by = y - 3 if p1_tag else y + 14
 			_bar(bx,by,13,11,2,tc)
 			_text(ch,bx+7,by+5,12,BONE)

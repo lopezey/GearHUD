@@ -11,6 +11,8 @@ import argparse, hashlib, os, shutil, struct, subprocess, sys
 GAME = r"E:\SteamLibrary\steamapps\common\YourOnlyMoveIsHUSTLE"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOX = os.path.join(ROOT, ".sandbox")
+if os.environ.get("GEAR_BOX"):  # a second copy of the game, to run tests side by side
+    BOX = os.path.join(BOX, "box_" + os.environ["GEAR_BOX"])
 PCK = os.path.join(GAME, "YourOnlyMoveIsHUSTLE.pck")
 DRIVER = """extends Node
 func _ready():
@@ -102,7 +104,8 @@ def main():
                 open(p, "wb").write(data)
         return print("Unpacked to .sandbox/source")
     make_sandbox()
-    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(ROOT, "build_mod.ps1")], check=True)
+    if not os.environ.get("GEAR_BOX"):  # side by side runs share one build made beforehand
+        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(ROOT, "build_mod.ps1")], check=True)
     mods, shots, user = (os.path.join(BOX, d) for d in ("mods", "shots", os.path.join("appdata", "YourOnlyMoveIsHUSTLE")))
     shutil.rmtree(mods, ignore_errors=True)
     for d in (mods, shots, user):

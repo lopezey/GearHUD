@@ -2,6 +2,7 @@ extends "res://SoupModOptions/ModOptions.gd"
 # Adds a "Gear HUD" page to the game's Mod Options menu.
 
 const Art = preload("res://GearHUD/Art.gd")
+const OwnBars = preload("res://GearHUD/OwnBars.gd")
 
 
 func _ready():
@@ -13,7 +14,12 @@ func _ready():
 	cs_style.add_item("Strive")
 	cs_style.add_item("GGXX Wheel")
 	cs_style.add_item("Xrd Rev 2")
-	page.add_bool("restore_fighter_hud", "Restore custom fighter health bars", false)
+	page.add_bool("restore_fighter_hud", "Restore all custom fighter health bars", false)
+	page.add_string_single(OwnBars.KEY, "").visible = false  # filled in by the list below
+	var picker = OwnBars.new()
+	picker.page = page
+	page.get_node("OptionList").add_child(picker)
+	page.connect("menu_opened", picker, "fill")
 
 	if Art.available():
 		page.add_label("hdr_look", "--- Look ---")
@@ -36,6 +42,15 @@ func _ready():
 	page.add_bool("whiff", "WHIFF", true)
 
 	page.add_label("hdr_hud", "--- HUD & Controls ---")
+	var super_position = page.add_dropdown_menu("super_position", "Super meter position", 0)
+	super_position.add_item("Bottom of screen")
+	super_position.add_item("Under health bar")
+	super_position.add_item("Same as the base game")
+	page.add_bool("lethal", "LETHAL! warning on predicted kills", true)
+	var combo_show = page.add_dropdown_menu("combo_show", "Show combo counter", 0)
+	combo_show.add_item("Always")
+	combo_show.add_item("Always + replays with HUD off")
+	combo_show.add_item("Replays only, even with HUD off")
 	var combo_style = page.add_dropdown_menu("combo_style", "Combo counter style", 1)
 	combo_style.add_item("Classic")
 	combo_style.add_item("Strive")
