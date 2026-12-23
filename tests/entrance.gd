@@ -68,7 +68,7 @@ func probe(mode):
 			check(not glob.frame_advance, mode + " entrance frozen")
 			check(get_node("/root/ReplayManager").playback == (mode == "replay"), mode + " playback")
 			previous = tick
-		if i == 5:
+		if i == 4:
 			check(main.get_node("%NeutralLabel").self_modulate.a == 0, mode + " status overlaps DUEL")
 		if i == 0 or i == 2:
 			yield(shot("entrance_" + mode + str(i)), "completed")
