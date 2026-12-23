@@ -3,10 +3,12 @@ extends Node2D
 # sit in the match behind the fighters. The red lines, winner tag and dimmed edges sit
 # over the HUD, in a second node (`frame`) that lives on the HUD layer. TIME'S UP is laid
 # out differently, as in Strive: the whole screen dims behind an upright word and rings.
+# SLASH! is too: one steep red line, the winner running down it.
 
 const Art = preload("res://GearHUD/Art.gd")
 const CutShader = preload("res://GearHUD/cut.gdshader")
 const DimShader = preload("res://GearHUD/ko_dim.gdshader")
+const ShadeShader = preload("res://GearHUD/ko_shade.gdshader")
 
 const SLAM_TIME = 0.08
 const CUT_AT = 0.18
@@ -18,9 +20,25 @@ const LINE_TOP = 118.0     # where the red lines meet the left edge of the scree
 const LINE_BOTTOM = 322.0
 const TAG_HEIGHT = 24.0
 const MAX_WIDTH = 510.0    # widest a typed-out word may get
+const SLASH_WIDTH = 446.0  # and SLASH!, to fill the same space as the Strive art
 const RED = Color("d81b2a")
 const BONE = Color("f4f1e8")
 const TIME_CENTER = Vector2(320, 180)
+# SLASH! as measured from Strive, scaled to 640x360.
+const SLASH_CENTER = Vector2(331, 174)
+const SLASH_PAINT = Vector2(498, 158)
+const SLASH_LINE = [Vector2(524, 0), Vector2(602, 360)]
+const ZAP_FRAME = 0.034
+# The word's middle (x), width and height on each 1/60 s from WORD_AT: it lands big, then
+# tall, then wide, then settles.
+const WORD_AT = 0.067
+const WORD_STEPS = [[661, 0.9, 0.94], [489, 0.9, 0.94], [422, 1.1, 1.0], [364, 1.46, 1.14],
+	[348, 1.02, 1.5], [334, 1.18, 0.74], [330, 1.03, 1.0], [325, 0.98, 0.91], [327, 0.99, 0.97]]
+const LINE_FULL = 0.1      # the line is drawn out from its middle, then the paint lands
+const SLASH_IN = 0.4
+const SLASH_LEAVES = 1.77  # done before the replay takes over, two seconds after the hit
+const SLASH_OUT = 0.1
+const ZAP_COLORS = [Color("128f88"), Color("e81c5a")]
 const ART = {"SLASH!": "ko_slash", "PERFECT": "ko_perfect", "DRAW": "ko_draw"}
 
 var strive = false         # the Guilty Gear typeface
@@ -29,11 +47,13 @@ var hud_root = null        # set before adding to the match
 var frame = Node2D.new()
 var word_text = ""
 var tag_text = ""
+var swept = false          # SLASH! has come and gone
 
 # Visual shake must not consume the match's random sequence.
 var _shake_rng = RandomNumberGenerator.new()
 var _tween: SceneTreeTween
 var _active = false
+var _dressed = null  # which look the paint and lightning are in
 var _warmup = 3  # frames spent drawing the letters invisibly
 var _paint = Sprite.new()
 var _word = Node2D.new()
@@ -51,6 +71,15 @@ var _time_art = Node2D.new()
 var _time_rings = []
 var _time_typed = Label.new()
 var _time_tag = Label.new()
+var _slash = Node2D.new()
+var _slash_side = Node2D.new()
+var _slash_dim = Polygon2D.new()
+var _slash_tag = Label.new()
+var _slash_line = Line2D.new()
+var _slash_tag_at = Vector2.ZERO
+var _slash_zaps = []
+var _shades = [ShaderMaterial.new(), ShaderMaterial.new()]  # the word, its cut pieces
+var _center = CENTER
 
 
 func _ready() -> void:
@@ -75,18 +104,23 @@ func _ready() -> void:
 	_paint.visible = false
 	# Decode the art or draw the big letters now, almost invisibly, while the match loads.
 	art = art and Art.available()
-	if art:
-		_load_art()
-	else:
+	_load_art()
+	if not art:
 		_set_word("SLASH! PERFECT DRAW")
 	_word.modulate.a = 0.01
 
 
-# Only read when the art is switched on.
 func _load_art() -> void:
-	if _paint.texture != null:
+	if _dressed == art:
 		return
-	_paint.texture = Art.tex("splatter")
+	_dressed = art
+	_paint.texture = Art.tex("splatter") if art else Art.pixel_tex("splatter")
+	for i in range(_slash_zaps.size()):
+		for bolt in _slash_zaps[i].get_children():
+			bolt.texture = Art.tex("zap%d" % (i + 1)) if art else Art.pixel_tex("zap%d" % (i + 1))
+			bolt.offset.x = bolt.texture.get_width() * 0.5
+	if not art:
+		return
 	for file in ART.values() + ["ko_slash_cut", "ko_perfect_cut"]:
 		Art.tex(file)
 	for ring in _time_rings:
@@ -116,8 +150,136 @@ func _build_frame() -> void:
 		_lines.append(l)
 	frame.add_child(_tag)
 	_build_time()
+	_build_slash()
 	if is_instance_valid(hud_root):
 		hud_root.add_child(frame)
+
+
+func _build_slash() -> void:
+	for i in range(2):
+		_shades[i].shader = ShadeShader
+		_shades[i].set_shader_param("tinted", 1.0 - i)
+	_slash.visible = false
+	frame.add_child(_slash)
+	for i in range(4):
+		var pair = Node2D.new()
+		pair.position = Vector2(320, 170)
+		pair.rotation = -atan(RISE)
+		pair.visible = false
+		for side in [-1, 1]:
+			var bolt = Sprite.new()
+			bolt.position.x = side * 326
+			bolt.scale = Vector2(-side, 1)
+			bolt.modulate = ZAP_COLORS[0 if side < 0 else 1]
+			pair.add_child(bolt)
+		_slash.add_child(pair)
+		_slash_zaps.append(pair)
+	_slash.add_child(_slash_side)
+	var top = SLASH_LINE[0]
+	var bottom = SLASH_LINE[1]
+	_slash_dim.polygon = PoolVector2Array([top, Vector2(1100, 0), Vector2(1100, 360), bottom])
+	_slash_dim.material = ShaderMaterial.new()
+	_slash_dim.material.shader = DimShader
+	_slash_side.add_child(_slash_dim)
+	_slash_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slash_tag.add_color_override("font_color", Color(0.86, 0.84, 0.86, 0.62))
+	_slash_tag.rect_rotation = rad2deg((bottom - top).angle())
+	_slash_side.add_child(_slash_tag)
+	_slash_line.width = 2
+	_slash_line.default_color = RED
+	_slash.add_child(_slash_line)
+
+
+# Lightning flattens out, a red line is drawn, and the word flies in behind it: letters
+# only ever show on the line's left. Later the line sweeps back and wipes it all away.
+func _play_slash(tag: String) -> void:
+	_slash_tag.add_font_override("font", Art.font(strive, 32 if strive else 27))
+	_slash_tag.text = tag
+	_slash_tag.rect_size = Vector2.ZERO
+	var down = (SLASH_LINE[1] - SLASH_LINE[0]).normalized()
+	# Label corners turn with it: its top edge ends up on the right, its foot by the line.
+	_slash_tag_at = SLASH_LINE[0] + down * 98.0 + down.rotated(-PI * 0.5) * (_slash_tag.get_minimum_size().y + 5.0)
+	_word.modulate = Color.white
+	_cut.modulate = Art.PINK
+	_cut.position = Vector2.ZERO
+	_paint.position = SLASH_PAINT
+	_slash_side.modulate.a = 1.0
+	_slash_tag.modulate.a = 1.0
+	_slash_in(0.0)
+	_tween = create_tween()
+	_tween.tween_method(self, "_slash_in", 0.0, SLASH_IN, SLASH_IN)
+	_tween.tween_interval(SLASH_LEAVES - SLASH_IN)
+	_tween.tween_method(self, "_slash_out", 0.0, SLASH_OUT, SLASH_OUT)
+	_tween.tween_callback(self, "_slash_done")
+
+
+func _slash_in(t: float) -> void:
+	_show_zap(int(t / ZAP_FRAME))
+	var step = int(floor((t - WORD_AT) * 60.0 + 0.01))
+	_word.visible = step >= 0
+	var pose = WORD_STEPS[step] if step >= 0 and step < WORD_STEPS.size() else [SLASH_CENTER.x, 1.0, 1.0]
+	# Stretched along its own climb, so it never tips over.
+	_word.transform = Transform2D(Vector2(pose[1], (pose[2] - pose[1]) * RISE), Vector2(0, pose[2]),
+		Vector2(pose[0], SLASH_CENTER.y - (pose[0] - SLASH_CENTER.x) * RISE))
+	var full = t >= LINE_FULL
+	_paint.visible = full
+	_paint.modulate.a = 1.0
+	_paint.scale = Vector2.ONE * lerp(1.35, 1.0, _ease_out((t - LINE_FULL) / 0.1))
+	_slash_line.visible = step >= 0
+	var reach = 1.0 if full else (0.33 if step <= 0 else 0.7)
+	var middle = SLASH_LINE[0].linear_interpolate(SLASH_LINE[1], 0.5 if full else 0.4)
+	var arm = (SLASH_LINE[1] - SLASH_LINE[0]) * 0.5 * reach
+	_slash_line.points = PoolVector2Array([middle - arm, middle + arm])
+	_slash_side.visible = full
+	_slash_dim.material.set_shader_param("amount", clamp((t - LINE_FULL) / 0.05 + 0.5, 0.0, 1.0))
+	# Who won slides down the line from above the screen.
+	var down = (SLASH_LINE[1] - SLASH_LINE[0]).normalized()
+	_slash_tag.rect_position = _slash_tag_at - down * 260.0 * (1.0 - _ease_out((t - LINE_FULL) / 0.18))
+	_wipe(0.0)
+
+
+func _slash_out(t: float) -> void:
+	var x = -68300.0 * t * t
+	_slash_line.points = PoolVector2Array([SLASH_LINE[0] + Vector2(x, 0), SLASH_LINE[1] + Vector2(x, 0)])
+	_wipe(x)
+	_paint.modulate.a = clamp((0.08 - t) / 0.05, 0.0, 1.0)
+	_slash_dim.material.set_shader_param("amount", 1.0 - t / SLASH_OUT)
+	_slash_side.modulate.a = 1.0 - t / SLASH_OUT
+	_slash_tag.rect_position = _slash_tag_at + Vector2(x * 0.33, 0)
+
+
+func _slash_done() -> void:
+	swept = true
+	for part in [_word, _paint, _slash]:
+		part.visible = false
+
+
+# Hides the letters past the red line, `x` being how far the line has moved.
+func _wipe(x: float) -> void:
+	var back = _word.transform.affine_inverse()
+	var top = back.xform(SLASH_LINE[0] + Vector2(x, 0))
+	var along = back.xform(SLASH_LINE[1] + Vector2(x, 0)) - top
+	for shade in _shades:
+		shade.set_shader_param("line_at", top)
+		shade.set_shader_param("line_out", Vector2(along.y, -along.x))
+	if _typed.visible:
+		# The same line, as the typed letters see it.
+		var half = _halves[0]
+		var turn = (_word.transform * _typed.transform * half.get_transform()).affine_inverse()
+		top = turn.xform(SLASH_LINE[0] + Vector2(x, 0))
+		along = turn.xform(SLASH_LINE[1] + Vector2(x, 0)) - top
+		half.material.set_shader_param("line_at", top)
+		half.material.set_shader_param("line_out", Vector2(along.y, -along.x))
+
+
+func _ease_out(t: float) -> float:
+	t = 1.0 - clamp(t, 0.0, 1.0)
+	return 1.0 - t * t
+
+
+func _show_zap(which: int) -> void:
+	for i in range(_slash_zaps.size()):
+		_slash_zaps[i].visible = i == which
 
 
 func _build_time() -> void:
@@ -191,8 +353,7 @@ func play(winner: int, text: String = "SLASH!", tag: String = "") -> void:
 	stop()
 	_active = true
 	art = art and Art.available()
-	if art:
-		_load_art()
+	_load_art()
 	_set_word(text)
 	_set_tag(winner, tag)
 	visible = true
@@ -200,10 +361,23 @@ func play(winner: int, text: String = "SLASH!", tag: String = "") -> void:
 	_follow_camera()
 	var time_up = text == "TIME'S UP"
 	_time.visible = time_up
-	for part in [_paint, _word, _tag] + _dim + _lines:
+	var slash = text == "SLASH!"
+	_slash.visible = slash
+	_center = SLASH_CENTER if slash else CENTER
+	_base.material = _shades[0] if slash else null
+	_cut.material = _shades[1] if slash else null
+	_halves[0].material.set_shader_param("slash", 1.0 if slash else 0.0)
+	_halves[1].visible = not slash
+	_word.transform = Transform2D.IDENTITY
+	for part in [_paint, _word]:
 		part.visible = not time_up
+	for part in [_tag] + _dim + _lines:
+		part.visible = not time_up and not slash
 	if time_up:
 		_play_time(tag)
+		return
+	if slash:
+		_play_slash(tag)
 		return
 	_tag.visible = tag != ""
 
@@ -215,6 +389,7 @@ func play(winner: int, text: String = "SLASH!", tag: String = "") -> void:
 	_cut.modulate = Color.white
 	_cut.position = Vector2.ZERO
 	_paint.visible = art
+	_paint.position = CENTER
 	_paint.scale = Vector2.ONE * 0.35
 	_paint.modulate.a = 0.0
 	_set_gap(0.0)
@@ -242,6 +417,7 @@ func play(winner: int, text: String = "SLASH!", tag: String = "") -> void:
 
 func stop() -> void:
 	_active = false
+	swept = false
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	visible = false
@@ -285,9 +461,9 @@ func _set_word(text: String) -> void:
 			_cut.texture = Art.tex(file + "_cut")
 		return
 	var font = Art.font(strive, 128 if strive else 108, 2)
-	var tall = 1.0 if strive else 1.25
+	var tall = 1.0 if strive else (1.45 if text == "SLASH!" else 1.25)
 	var size = font.get_string_size(text)
-	var fit = min(1.0, MAX_WIDTH / size.x)
+	var fit = min(1.0, (SLASH_WIDTH if text == "SLASH!" else MAX_WIDTH) / size.x)
 	for half in _halves:
 		half.add_font_override("font", font)
 		half.text = text
@@ -295,6 +471,9 @@ func _set_word(text: String) -> void:
 		half.rect_scale = Vector2(fit, fit * tall)
 		half.rect_position = -size * half.rect_scale * 0.5
 		half.material.set_shader_param("start", size.y * 0.5 + size.x * 0.0675)
+		half.material.set_shader_param("size", size)
+		half.material.set_shader_param("band", size.y * 0.1)
+		half.material.set_shader_param("cell", 2.0 / fit)
 
 
 func _set_tag(winner: int, text: String) -> void:

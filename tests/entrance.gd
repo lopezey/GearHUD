@@ -20,10 +20,12 @@ func run():
 			pick = "Yellow" if side == 1 else "Primal"
 		for b in css.bttContainer.get_children():
 			if css.getCharName(b.name) == pick:
-				b.emit_signal("pressed")
+				css._on_button_pressed(b)
 				break
 		for i in range(200):
 			yield(sec(0.1), "timeout")
+			if css.has_node("%TextureCapWarning") and css.get_node("%TextureCapWarning").visible:
+				css._on_texture_cap_keep()  # the game asks about fighters with large textures
 			if css.selected_characters[side] != null and not css.currentlyLoading and css.btt_disableTimer <= 0:
 				break
 		if css.selected_characters[side] == null:

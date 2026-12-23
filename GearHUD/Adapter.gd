@@ -2,6 +2,9 @@ extends Node
 # The only file that reads the match. It turns it into a plain dictionary for Hud.gd
 # and tidies the vanilla HUD out of the way. It never changes the match itself.
 
+signal intro_called(line)
+signal intro_cut_short
+
 const Art = preload("res://GearHUD/Art.gd")
 const SelectSkin = preload("res://GearHUD/hud/CharacterSelect.gd")
 var _select_skin = null
@@ -17,6 +20,8 @@ const REPLACED = [
 	"%%P%dHealthBar", "%%P%dBurstMeter", "%%P%dUsername", "%%P%dAirMovementLabel", "%%P%dComboCounter",
 	"%%P%dFeintDisplay", "%%P%dCounterLabel", "%%P%dSuperContainer", "%%ActiveP%dSuperContainer", "%%ActiveP%dNumSupers",
 ]
+# Of those, the ones that make way for call-outs instead of the bars at the top.
+const CALLS = ["%%P%dComboCounter", "%%P%dCounterLabel"]
 # These two carry labels that are still needed, so only their own text is faded.
 const CANCEL_TEXT = {1: "HudLayer/HudLayer/FeintDisplay/Label", 2: "HudLayer/HudLayer/FeintDisplay/Label2"}
 # What a health bar looks like when no fighter has touched it.
@@ -26,9 +31,16 @@ const PLAIN_PARTS = ["HealthBarTrail", "GhostHealthBar", "HpCount"]
 const MOVED = {
 	"%AdvantageLabel": Vector2(0, -7), "%BlockAdvantageLabel": Vector2(0, -7),
 	"%NeutralLabel": Vector2(0, 42),
+}
+# And these make way for the combo number, whoever draws the bars.
+const MOVED_FOR_COMBO = {
 	"%P1AdvantageLabel": Vector2(60, 44), "%P1SadnessLabel": Vector2(60, 44), "%P1BraceLabel": Vector2(60, 44), "%P1GuardBreakLabel": Vector2(60, 44),
 	"%P2AdvantageLabel": Vector2(-60, 44), "%P2SadnessLabel": Vector2(-60, 44), "%P2BraceLabel": Vector2(-60, 44), "%P2GuardBreakLabel": Vector2(-60, 44),
 }
+# What a fighter keeps beside the health bars, such as Cowboy's bullets. It is drawn over
+# this HUD, so it moves in from where the pop-ups land.
+const EXTRAS = "%ActivePlayerInfoContainer"
+const EXTRAS_INSET = 104.0
 # The DI wheel and per-fighter toggles hang into the slot the super bars use.
 const WHEELS = "TopRow/Panel/TopRowDataContainer"
 const WHEEL_LIFT = Vector2(0, -9)
@@ -36,7 +48,14 @@ const LAST_MOVE_Y = 80.0
 const MOVE_DROP = 14
 const PORTRAIT_CENTER = Vector2(52, 34)
 
+# For other mods. `enabled` is the whole match HUD. `bars` is only the part at the top, for a
+# mod that draws its own there: pop-ups, combo counter, intro and voices stay on without it.
+# `look` picks the bars' look over Mod Options: 0 leaves it alone, 1 pixel, 2 Strive.
+# `clear_y` is how far down the other mod's own pieces reach near the edges.
 var enabled = true setget set_enabled
+var bars = true setget set_bars
+var look = 0
+var clear_y = 0.0
 var main = null
 
 var _hud = null
@@ -44,6 +63,7 @@ var _hud_font = null
 var _hud_layer = null
 var _fades = {}
 var _applied = false
+var _applied_bars = false
 var _custom = {1: false, 2: false}  # sides left to a fighter that brings its own HUD
 var _needs_snap = true
 var _game = null
@@ -67,6 +87,7 @@ var _pending_start = false
 var _last_alpha = {}
 var _bottom_rest = 0.0
 var _super_top = false
+var _names = {}  # looked up once a match
 
 
 func start(new_main) -> void:
@@ -115,9 +136,44 @@ func start(new_main) -> void:
 func set_enabled(on: bool) -> void:
 	enabled = on
 	_needs_snap = true
-	if main == null or on == _applied:
+	_apply()
+
+
+func set_bars(on: bool) -> void:
+	bars = on
+	_needs_snap = true
+	_apply()
+
+
+# Whether anything of this HUD shows, and whether its bars do.
+func active() -> bool:
+	return enabled and (bars or bool(_option("callouts_with_styles", true)))
+
+
+func bars_on() -> bool:
+	return enabled and bars
+
+
+func has_strive() -> bool:
+	return Art.available()
+
+
+func _apply() -> void:
+	if main == null:
 		return
-	_applied = on
+	if active() != _applied:
+		_applied = active()
+		_apply_calls(_applied)
+		_needs_snap = true
+	if bars_on() != _applied_bars:
+		_applied_bars = bars_on()
+		_apply_bars(_applied_bars)
+		_needs_snap = true
+	for side in [1, 2]:
+		_show_side(side)
+
+
+func _apply_calls(on: bool) -> void:
 	if not on:
 		for side in [1,2]:
 			_restore_portrait(side)
@@ -126,13 +182,25 @@ func set_enabled(on: bool) -> void:
 		_reset_turn_ui()
 	else:
 		_menus.apply(main, _hud_font)
-	_fade("%Timer", "modulate", on)
 	_fade("%WinLabel", "modulate", on and _ko_enabled())
-	for side in [1, 2]:
-		_fade_side(side, on and current_game() != null and not _custom[side])
+	var sign_ = 1 if on else -1
+	for path in MOVED_FOR_COMBO:
+		_shift(main.get_node_or_null(path), MOVED_FOR_COMBO[path] * sign_)
+	var extras = main.get_node_or_null(EXTRAS)
+	if extras != null:
+		extras.margin_left += EXTRAS_INSET * sign_
+		extras.margin_right -= EXTRAS_INSET * sign_
+
+
+func _apply_bars(on: bool) -> void:
+	_hud.set_bars(on)
+	_fade("%Timer", "modulate", on)
 	var sign_ = 1 if on else -1
 	for path in MOVED:
 		_shift(main.get_node_or_null(path), MOVED[path] * sign_)
+	if not on:
+		for side in [1, 2]:
+			_restore_portrait(side)
 	for side in [1, 2]:
 		var buttons = main.get_node("%%P%dActionButtons" % side)
 		_shift(buttons.get_node_or_null(WHEELS), WHEEL_LIFT * sign_)
@@ -145,10 +213,15 @@ func set_enabled(on: bool) -> void:
 				last.margin_bottom = _last_move[side][1]
 
 
+func _show_side(side: int) -> void:
+	_fade_side(side, active() and current_game() != null and not _custom[side])
+	_hud.show_side(side, bars_on() and not _custom[side])
+
+
 func _fade_side(side: int, fade: bool) -> void:
 	for path in REPLACED:
-		_fade(path % side, "modulate", fade)
-	_fade(CANCEL_TEXT[side], "self_modulate", fade)
+		_fade(path % side, "modulate", fade and (bars_on() or path in CALLS))
+	_fade(CANCEL_TEXT[side], "self_modulate", fade and bars_on())
 
 
 # Some modded fighters reskin or replace their own side of the HUD. Leave that side
@@ -203,7 +276,18 @@ func hud_root():
 
 func popup(side: int, kind: String, text: String = "", tag: String = "") -> void:
 	if _hud.visible:
+		_hud.clear_y = 0.0 if bars_on() else clear_y
 		_hud.popup(side, kind, text, tag, int(_option("popup_style", 0)))
+
+
+func small_counter(side: int, strength: float) -> void:
+	if _hud.visible:
+		_hud.clear_y = 0.0 if bars_on() else clear_y
+		_hud.small_counter(side, strength)
+
+
+func clear_small_counter(side: int) -> void:
+	_hud.clear_small_counter(side)
 
 
 func _exit_tree() -> void:
@@ -243,12 +327,14 @@ func _update_select():
 
 func _process(delta: float) -> void:
 	_update_select()
+	if active() != _applied:
+		_apply()  # the menu option changed
 	var game = current_game()
-	var ready = enabled and game != null
+	var ready = active() and game != null
 	_hud.visible = ready
-	_super_top = ready and _super_on_top()
+	_super_top = ready and bars_on() and _super_on_top()
 	if main != null:
-		_fade("%WinLabel", "modulate", enabled and _ko_enabled())
+		_fade("%WinLabel", "modulate", active() and _ko_enabled())
 	if not ready:
 		_hud.show_loose_combo({}, null, true)
 		_reset_turn_ui()
@@ -263,6 +349,7 @@ func _process(delta: float) -> void:
 	var seeking = _replays.resimulating
 	var new_match = game != _game
 	if new_match:
+		_names.clear()
 		_hud.new_match()
 	if not new_match and (game.current_tick < _tick or seeking) and not _needs_snap:
 		for side in [1,2]:
@@ -281,12 +368,11 @@ func _process(delta: float) -> void:
 			var custom = (restore and _has_own_hud(side)) or OwnBars.has(_option(OwnBars.KEY, ""), _character_name(game, side, ""))
 			if new_match or custom != _custom[side]:
 				_custom[side] = custom
-				_fade_side(side, not custom)
-				_hud.show_side(side, not custom)
+				_show_side(side)
 	else:
 		_hud_check -= 1
 	for side in [1, 2]:
-		if not _custom[side]:
+		if not _custom[side] and bars_on():
 			_sync_portrait(side)
 		else:
 			_restore_portrait(side)
@@ -301,7 +387,7 @@ func _process(delta: float) -> void:
 	# 0 always, 1 also in a replay with the HUD hidden, 2 in replays only, hidden HUD or not
 	var combo_show = int(_option("combo_show", 0))
 	var allow_scale = cs_mode == 0 or (cs_mode == 1 and _replays.playback)
-	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), "combo_scale": allow_scale, "combo_on": combo_show != 2 or _replays.playback, "strive_font": _strive_font(), "strive_art": _strive_art(), "super_top": _super_top, "bottom_away": round(bottom_away), 1: _read(game, 1), 2: _read(game, 2)}
+	var state = {"ticks": game.get_ticks_left(), "combo_style": _combo_style(), "combo_scale": allow_scale, "combo_words": bool(_option("combo_words", true)), "combo_on": combo_show != 2 or _replays.playback, "strive_font": _strive_font(), "strive_art": _strive_art(), "super_top": _super_top, "bottom_away": round(bottom_away), 1: _read(game, 1), 2: _read(game, 2)}
 	# Watching a replay, or the match is over: no action buttons to sit on.
 	var no_buttons = state[1].panel_top < 0 and state[2].panel_top < 0
 	state.watching = no_buttons and ((_replays.playback and not _replays.resimulating) or game.game_finished)
@@ -364,7 +450,7 @@ func _read(game, side: int) -> Dictionary:
 		var row = _nodes["brow%d" % side]
 		panel_top = (row if row != null else buttons).rect_global_position.y
 		var last = _nodes["lm_tex%d" % side]
-		if last != null:
+		if last != null and bars_on():
 			last.rect_global_position.y = LAST_MOVE_Y
 	var predicted = -1.0
 	var lethal = false
@@ -407,6 +493,12 @@ func _get(object, property: String, default):
 
 
 func _character_name(game, side: int, fallback: String) -> String:
+	if not _names.has(side):
+		_names[side] = _find_name(game, side)
+	return _names[side] if _names[side] != "" else fallback
+
+
+func _find_name(game, side: int) -> String:
 	var md = _get(game, "match_data", null)
 	if md is Dictionary:
 		var chars = md.get("selected_characters", {})
@@ -421,15 +513,15 @@ func _character_name(game, side: int, fallback: String) -> String:
 						return disp
 				if raw.strip_edges() != "":
 					return raw
-	return fallback
+	return ""
 
 
 func _strive_font() -> bool:
-	return int(_option("text_font", 0)) == 1 and Art.available()
+	return (look == 2 if look > 0 else int(_option("text_font", 0)) == 1) and Art.available()
 
 
 func _strive_art() -> bool:
-	return int(_option("hud_art", 0)) == 1 and Art.available()
+	return (look == 2 if look > 0 else int(_option("hud_art", 0)) == 1) and Art.available()
 
 
 func _option(key: String, default):
@@ -455,7 +547,7 @@ func _combo_style() -> int:
 
 # Only the real match-start signal arms an intro. Undo rebuilds Game without it.
 func _request_start() -> void:
-	_pending_start = enabled and bool(_option("round_start", true))
+	_pending_start = active() and bool(_option("round_start", true))
 
 
 func _release_intro_hold() -> void:
@@ -466,9 +558,14 @@ func _release_intro_hold() -> void:
 			glob.frame_advance = false
 
 
+func _on_intro_called(line: String) -> void:
+	emit_signal("intro_called", line)
+
+
 func _stop_intro() -> void:
 	_release_intro_hold()
 	if is_instance_valid(_intro):
+		emit_signal("intro_cut_short")
 		_intro.visible = false
 		_intro.queue_free()
 	_intro = null
@@ -497,6 +594,7 @@ func _update_intro(game, new_match, seeking) -> void:
 		_pending_start = false
 		_intro_for = game
 		_intro = RoundStart.new()
+		_intro.connect("called", self, "_on_intro_called")
 		_intro.strive = _strive_font()
 		_intro.art = _strive_art()
 		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
@@ -563,7 +661,7 @@ func _update_turn_ui() -> void:
 	var banner = bool(_option("advantage", true))
 	_info.show_advantage(_advantage("%AdvantageLabel",banner), _advantage("%BlockAdvantageLabel",banner), _hud._super_y)
 	_info.set_drop(MOVE_DROP if _super_top else 0)
-	var plates = bool(_option("last_moves", true))
+	var plates = bars_on() and bool(_option("last_moves", true))
 	for side in [1,2]:
 		var tex = _nodes["lm_tex%d" % side]
 		var use_plate = plates and not _custom[side]

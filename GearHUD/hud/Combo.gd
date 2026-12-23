@@ -7,14 +7,14 @@ extends Node2D
 
 const RED = Color("c4182a")
 const YELLOW = Color("ffd415")
-const TOP = 92.0
+const TOP = 98.0
 const DIGIT = 60.0
+const BEAT_SIZE = Vector2(98, 40)  # the "Beat" art, before it grows with the number
 const DIGIT_GAP = 2.0  # between Strive numerals, times their scale
 const HEAT = [[0, Color.white], [8, Color("ffe96b")], [15, Color("ffbb3d")]]
 const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
 	"thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
-const DIGIT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 const Art = preload("res://GearHUD/Art.gd")
 const DigitShader = preload("res://GearHUD/hud/ComboDigit.gdshader")
 
@@ -30,26 +30,22 @@ var _alive = false
 var _vis_t = 0.0
 var _pulse = 0.0
 var _vis_bars = []
-var _beat_node: Label = null
+var _beat_node: Control = null
 var _slam: SceneTreeTween
 var _swipe: SceneTreeTween
 var _leave: SceneTreeTween
 
 var _beat_scale = 1.0
-var _bottom_y = 150.0
 var _allow_scale = true
 var _strive_font = false
 var _strive_art = false
+var _words = true
 var _digit_mat = ShaderMaterial.new()
 var _look_changed = false
 
 onready var _pixel_big = $Word.get_font("font")
 onready var _pixel_small = $Damage.get_font("font")
 onready var _big_font = _pixel_big
-
-func bottom_y() -> float:
-	return _bottom_y if visible else 0.0
-
 
 func _init() -> void:
 	_digit_mat.shader = DigitShader
@@ -69,6 +65,11 @@ func _ready() -> void:
 func set_art(on: bool) -> void:
 	_look_changed = _look_changed or on != _strive_art
 	_strive_art = on
+
+
+func set_words(on: bool) -> void:
+	_look_changed = _look_changed or on != _words
+	_words = on
 
 
 func show_combo(hits: int, damage: int, snap := false, style := 1, allow_scale := true, dmg_text := "") -> void:
@@ -163,17 +164,6 @@ func _word() -> String:
 	return "hits"
 
 
-func _strive_word() -> String:
-	if _hits < 10:
-		return DIGIT_WORDS[_hits]
-	if _hits <= 35:
-		var parts = []
-		for ch in str(_hits):
-			parts.append(DIGIT_WORDS[int(ch)])
-		return PoolStringArray(parts).join(" ")
-	return ""
-
-
 func _heat() -> Color:
 	var heat = HEAT[0][1]
 	for step in HEAT:
@@ -202,7 +192,6 @@ func _layout_classic(new_number: bool) -> void:
 	$Damage.rect_size = Vector2.ZERO
 	var dsz = $Damage.get_minimum_size()
 	$Damage.rect_position = Vector2(left - 10 - dsz.x if flip else left + wide + 6, TOP + 50)
-	_bottom_y = max(TOP + 48.0, $Damage.rect_position.y + dsz.y + 4.0)
 	if not new_number:
 		return
 	for old in $Digits.get_children():
@@ -230,7 +219,6 @@ func _layout_classic(new_number: bool) -> void:
 	$Word.rect_position = Vector2(left - 2 - $Word.get_minimum_size().x if flip else left + wide - 2, TOP + (6 if $Word.get_font("font") == _big_font else 16))
 	var end = 20 + wide + max(60, $Word.get_minimum_size().x + 6)
 	var at = TOP + 30
-	_bottom_y = max(at + 18.0, $Damage.rect_position.y + $Damage.get_minimum_size().y + 4.0)
 	for b in [[-40, 2, RED], [6, 12, RED], [16, 20 + wide - 8, RED], [20 + wide - 4, 20 + wide + 8, YELLOW], [20 + wide + 12, end, RED], [end + 4, end + 10, RED]]:
 		var p = Polygon2D.new()
 		var pts = [Vector2(b[0], at), Vector2(b[1], at), Vector2(b[1] + 12, at + 18), Vector2(b[0] + 12, at + 18)]
@@ -259,16 +247,16 @@ func _layout_strive(new_number: bool) -> void:
 	var digit_w = 29.0 * sc
 	var nwide = digit_w * text.length()
 	var nhigh = 38.0 * sc
-	# The Strive numerals vary in width. Only the last one has its name cut into it.
+	# The Strive numerals vary in width. Each can have its name cut into it.
 	var art = []
 	if _strive_art:
 		nwide = -DIGIT_GAP * sc
 		for i in range(text.length()):
-			var t = Art.tex(("num_word%s" if i == text.length() - 1 else "num%s") % text[i])
+			var t = Art.tex(("num_word%s" if _words else "num%s") % text[i])
 			art.append(t)
 			nwide += t.get_width() * nhigh / t.get_height() + DIGIT_GAP * sc
 	var margin = lerp(32.0, 14.0, growth)
-	var top_y = lerp(80.0, 30.0, growth)
+	var top_y = lerp(100.0, 30.0, growth)  # small numbers leave room for the pop-ups above
 
 	$Word.visible = false
 	$Damage.visible = true
@@ -277,9 +265,12 @@ func _layout_strive(new_number: bool) -> void:
 	$Damage.rect_size = Vector2.ZERO
 	var dsz = $Damage.get_minimum_size()
 	var dmg_y = min(top_y + nhigh + 4.0, 194.0)
-	var dmg_x = (640.0 - margin - dsz.x) if flip else margin
+	# Beside the game's DI wheel, not behind it.
+	var dmg_margin = margin
+	if dmg_y + dsz.y > 172.0:
+		dmg_margin = 76.0
+	var dmg_x = (640.0 - dmg_margin - dsz.x) if flip else dmg_margin
 	$Damage.rect_position = Vector2(clamp(dmg_x, 8.0, 632.0 - dsz.x), dmg_y)
-	_bottom_y = max(_bottom_y, dmg_y + dsz.y + 2.0)
 
 	if not new_number:
 		return
@@ -315,20 +306,25 @@ func _layout_strive(new_number: bool) -> void:
 
 	# "Beat" label: reuses one cached 36px font and scales cleanly (zero mid-hit font rebuilds).
 	_beat_scale = lerp(0.75, 1.75, growth)
-	_beat_node = Label.new()
+	var bsz = BEAT_SIZE
+	if _strive_art:
+		_beat_node = TextureRect.new()
+		_beat_node.texture = Art.tex("num_beat")
+		_beat_node.expand = true
+		_beat_node.rect_size = bsz
+	else:
+		_beat_node = Label.new()
+		_beat_node.add_font_override("font", Art.font(_strive_font, 44 if _strive_font else 36, 2, Color("ffe678")))
+		_beat_node.add_color_override("font_color", Color("0a0b0e"))
+		_beat_node.text = "Beat"
+		_beat_node.rect_size = Vector2.ZERO
+		bsz = _beat_node.get_minimum_size()
 	_beat_node.visible = false
 	_beat_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_beat_node.add_font_override("font", Art.font(_strive_font, 44 if _strive_font else 36, 2, Color("ffe678")))
-	_beat_node.add_color_override("font_color", Color("0a0b0e"))
-	_beat_node.text = "Beat"
-	_beat_node.rect_size = Vector2.ZERO
-	var bsz = _beat_node.get_minimum_size()
 	_beat_node.rect_pivot_offset = bsz * 0.5
 	_beat_node.rect_scale = Vector2(_beat_scale, _beat_scale)
 	_beat_node.rect_position = Vector2(-bsz.x * 0.5, nhigh * 0.5 - bsz.y * _beat_scale * 0.65)
 	$Digits.add_child(_beat_node)
-	var beat_bot = cy + nhigh * 0.5 + bsz.y * _beat_scale * 0.35
-	_bottom_y = max(beat_bot, $Damage.rect_position.y + $Damage.get_minimum_size().y + 2.0)
 
 	# 7 parallel `\` slanted waveform bars built once as unit quads and animated via Transform2D
 	# (zero per-frame PoolVector2Array allocation or polygon re-triangulation).

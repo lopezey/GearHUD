@@ -5,6 +5,9 @@ extends Node
 const Art = preload("res://GearHUD/Art.gd")
 const Moment = preload("res://GearHUD/CounterMoment.tscn")
 const KoMoment = preload("res://GearHUD/KoMoment.gd")
+const CounterZoom = preload("res://GearHUD/CounterZoom.gd")
+const BIG_DAMAGE = 100  # a counter hit this strong fills the screen, and so does any super
+const REPLAY_REST = 2000  # ms between counters that get the whole show in a replay
 
 var adapter = null
 
@@ -12,16 +15,23 @@ var _game = null
 var _counter = null
 var _ko = null
 var _tick = -1
+var _rest = 0
+var _big_rest = 0
 var _old = {}
 var _mod_options = null
 var _opt_page = null
 var _replays = null
 var _global = null
+var _zoom = CounterZoom.new()
+var _voices = {}  # one player per line, so they do not cut each other off
 
 
 func _ready() -> void:
 	_replays = get_node("/root/ReplayManager")
 	_global = get_node("/root/Global")
+	add_child(_zoom)
+	adapter.connect("intro_called", self, "_say")
+	adapter.connect("intro_cut_short", self, "_hush")
 
 
 func _physics_process(_delta: float) -> void:
@@ -36,7 +46,13 @@ func _physics_process(_delta: float) -> void:
 			_counter.stop()
 		if is_instance_valid(_ko):
 			_ko.stop()
+		_clear_small()
+		_zoom.stop()
+		_hush()
+		_rested()
 		_old = {}
+	elif not _replays.playback:
+		_zoom.stop()
 	if is_instance_valid(_ko):
 		_ko.set_shown(_can_show() and _option("ko", true))
 	if game.current_tick == _tick and not _old.empty():
@@ -50,6 +66,7 @@ func _attach(game) -> void:
 	_game = game
 	_tick = game.current_tick
 	_old = {}
+	_rested()
 	# KO and COUNTER! live inside the match: above any stage background, behind the fighters.
 	# Keep _counter at index 0 so existing tests inspecting child 0 keep working.
 	_ko = KoMoment.new()
@@ -72,12 +89,84 @@ func _attach(game) -> void:
 			f.connect("super_started", self, "_on_super_started", [side])
 
 
+func _clear_small() -> void:
+	for side in [1, 2]:
+		adapter.clear_small_counter(side)
+
+
+# Someone watching a live match gets it through replay playback too. Leave their view alone.
+func _in_replay() -> bool:
+	return _replays.playback and not _is_seeking() and is_instance_valid(_game) and not _game.spectating and not get_node("/root/SteamLobby").SPECTATING
+
+
+# The voice lines ship with the Strive art, as plain files the game has not imported.
+func _say(line: String, volume := 0.0) -> void:
+	var mode = int(_option("voice", 0))
+	if not Art.available() or mode == 3 or (mode == 0 and not _strive_art()) or (mode == 2 and not _in_replay()):
+		return
+	if not _voices.has(line):
+		var file = File.new()
+		var player = AudioStreamPlayer.new()
+		player.bus = "Fx"
+		add_child(player)
+		if file.open("res://GearHUD/art/%s.ogg" % line, File.READ) == OK:
+			var stream = AudioStreamOGGVorbis.new()
+			stream.data = file.get_buffer(file.get_len())  # before the player gets it
+			player.stream = stream
+			file.close()
+		_voices[line] = player
+	_voices[line].volume_db = volume
+	if _voices[line].stream != null:
+		_voices[line].play()
+
+
+func _hush() -> void:
+	for line in _voices:
+		_voices[line].stop()
+
+
+func _is_big(f, state) -> bool:
+	var size = int(_option("counter_size", 0))
+	if size != 0:
+		return size == 1
+	var attack = f.opponent.current_state()
+	return int(_get(_get(state, "hitbox", null), "damage", 0)) >= BIG_DAMAGE or int(_get(attack, "super_level_", 0)) > 0
+
+
+func _show_counter(side: int, f, state) -> void:
+	var flash = clamp(float(_option("counter_flash", 100)) / 100.0, 0.0, 1.0)
+	var big = _is_big(f, state)
+	# A replay runs hits together, so right after one counter the next stays small and
+	# quiet. A big one may still follow a light one.
+	var now = OS.get_ticks_msec()
+	var repeat = _in_replay() and now < (_big_rest if big else _rest)
+	if not repeat:
+		_rest = now + REPLAY_REST
+		if big:
+			_big_rest = _rest
+	if big and (not repeat or int(_option("counter_size", 0)) == 1):
+		adapter.clear_small_counter(side)
+		_counter.strive = _strive_font()
+		_counter.play(side, flash)
+		if not repeat and _option("counter_zoom", true) and _in_replay():
+			_zoom.play(_game)
+	else:
+		adapter.small_counter(side, flash)
+	if not repeat:
+		_say("counter", 0.0 if big else -7.0)
+
+
+func _rested() -> void:
+	_rest = 0
+	_big_rest = 0
+
+
 func _is_seeking() -> bool:
 	return _replays.resimulating
 
 
 func _can_show() -> bool:
-	return adapter.enabled and not _is_seeking() and not _global.ui_hidden
+	return adapter.active() and not _is_seeking() and not _global.ui_hidden
 
 
 func _option(key: String, default):
@@ -94,11 +183,11 @@ func _option(key: String, default):
 
 
 func _strive_font() -> bool:
-	return int(_option("text_font", 0)) == 1 and Art.available()
+	return adapter._strive_font()
 
 
 func _strive_art() -> bool:
-	return int(_option("hud_art", 0)) == 1 and Art.available()
+	return adapter._strive_art()
 
 
 func _on_parried(side: int) -> void:
@@ -126,6 +215,7 @@ func _on_game_won(winner: int) -> void:
 	if not _can_show() or not _option("ko", true):
 		return
 	_counter.stop()
+	_clear_small()
 	var p1 = _game.get_player(1)
 	var p2 = _game.get_player(2)
 	var timeout = _game.get_ticks_left() <= 0 and p1.hp > 0 and p2.hp > 0
@@ -144,6 +234,11 @@ func _on_game_won(winner: int) -> void:
 	_ko.strive = _strive_font()
 	_ko.art = _strive_art()
 	_ko.play(winner, word, banner)
+	_hush()
+	if winner == 0:
+		_say("draw" if timeout else "double_ko")
+	else:
+		_say({"TIME'S UP": "time_up", "PERFECT": "perfect", "SLASH!": "slash"}[word])
 
 
 func _watch(side: int, f) -> void:
@@ -168,9 +263,7 @@ func _watch(side: int, f) -> void:
 		var whiffed = _whiffed(f, old, now)
 		if _can_show():
 			if now.countered and not old.countered and _option("counter", true):
-				var flash = clamp(float(_option("counter_flash", 100)) / 100.0, 0.0, 1.0)
-				_counter.strive = _strive_font()
-				_counter.play(3 - side, flash)
+				_show_counter(3 - side, f, state)
 			if now.bursts < old.bursts:
 				if _option("burst", true):
 					adapter.popup(side, "burst")

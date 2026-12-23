@@ -40,6 +40,8 @@ func run():
 	yield(sec(2.5), "timeout")
 	print("CHK match gear hud shown=", main.get_node("HudLayer/HudLayer/GearHud").visible)
 	yield(shot("match_other_hud"), "completed")
-	good = good and is_instance_valid(main.game) and not main.get_node("HudLayer/HudLayer/GearHud").visible
+	# Your Only HUD puts the game's bars back and leaves the pop-ups on.
+	var hud = main.get_node("HudLayer/HudLayer/GearHud")
+	good = good and is_instance_valid(main.game) and not hud.get_node("P1").is_visible_in_tree() and hud.visible == adapter.enabled
 	print("CHK switched off ", "PASS" if good else "FAIL")
 	get_tree().quit(0 if good else 1)

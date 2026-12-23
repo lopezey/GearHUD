@@ -144,7 +144,22 @@ def glyph(ch, cap):
                 best = (blur, cover > 0.5)
     rows = best[1]
     cols = np.where(rows.any(0))[0]
-    return rows[:, cols[0]:cols[-1] + 1], cap + cap // 2
+    rows = rows[:, cols[0]:cols[-1] + 1]
+    return open_leg(rows) if ch == "R" else rows, cap + cap // 2
+
+
+def open_leg(rows):
+    """Strive's R has only a sliver between its legs, so at these sizes it reads as a B."""
+    used = np.where(rows.any(1))[0]
+    height = len(used)
+    gap, leg = (3, 3) if height < 19 else (3, 4) if height < 23 else (4, 5)
+    out = np.hstack([rows, np.zeros((len(rows), 1), bool)])
+    waist = next(y for y in used if y > used[0] + height // 2 and np.diff(np.where(rows[y])[0]).max() > 1)
+    stem = int(np.argmin(rows[waist])) - 1
+    out[waist:used[-1] + 1] = False
+    out[waist:used[-1] + 1, :stem] = True
+    out[waist:used[-1] + 1, stem + gap:stem + gap + leg] = True
+    return out[:, :np.where(out.any(0))[0][-1] + 1]
 
 
 def outline(rows, base):

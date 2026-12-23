@@ -12,6 +12,12 @@ const BLUE_CHARGING = [Color("1b4a78"), Color("25649f")]
 const TENSION_LOW = [Color("9e2458"), Color("d95588")]
 const TENSION_READY = [Color("e02460"), Color("ff7ca8")]
 const TENSION_MAX = [Color("ff9e1b"), Color("fff266")]
+# With HUD art set to Strive: [at the clock, at the outer edge]
+const STRIVE_HEALTH = [Color("f28e86"), Color("f7e3c4")]
+const STRIVE_BURST = [Color("2394ee"), Color("1767b4")]
+const STRIVE_BURST_CHARGING = [Color("a89e10"), Color("a89e10")]
+const STRIVE_BURST_EMPTY = Color("382246")
+const STRIVE_BURST_WORD = Color("c9b9d2")
 const FRAME_DEFAULT = Color("4d5d68")
 const RING_DEFAULT = Color.black
 const THORN_DEFAULT = Color(0.2235, 0.2627, 0.302, 1.0)
@@ -28,6 +34,10 @@ const ACTION_CLEARANCE = 17.0
 # carrying on its slant. The last move drops below it.
 const SUPER_TOP = Vector2(193, 44)
 const SUPER_TOP_WIDTH = 77.0
+# Strive's straight bars all end level with the health bar.
+const STRIVE_SUPER_TOP = Vector2(201, 42)
+const BURST_AT = Vector2(197, 31)
+const STRIVE_BURST_AT = Vector2(201, 30)
 const LETHAL_TONES = [Color.white, Color("ffd415")]
 const TRAIL_SPEED = 1.0  # share of the bar per second
 const LEVEL_TEX = [
@@ -47,7 +57,9 @@ const NAME_WIDTH = 114.0
 const BAR_NAME_SHADER = preload("res://GearHUD/hud/BarName.gdshader")
 
 const Art = preload("res://GearHUD/Art.gd")
+const SMALL_CLEAR = 60.0  # what the small COUNTER already leaves room for
 const COMBO = preload("res://GearHUD/hud/Combo.tscn")
+const SmallCounter = preload("res://GearHUD/hud/SmallCounter.gd")
 
 var _trail = {1: 1.0, 2: 1.0}
 var _shown = {1: true, 2: true}
@@ -59,20 +71,34 @@ var _last_low = null
 var _strive = null
 var _strive_art = null
 var _backings = []
+var _bars = true
+var clear_y = 0.0  # pop-ups start below this, when another mod draws the bars
 var _super_bottom = SUPER_BOTTOM
 var _super_y = SUPER_BOTTOM - ACTION_CLEARANCE
 var _super_top = false
 var _bottom_away = 0.0
 var _super_home = {}
 var _lethal = {}
+var _small = {}
+var _burst_logos = {}
+var _burst_words = {}  # shown while it fills up
 var _loose = null  # the combo counters shown while the rest of the HUD is hidden
 var _loose_look = null
 var _pulse_t = 0.0
+var _parts = {}  # what _show_player touches every frame
 
 
 func _ready() -> void:
 	_paint_clock()
 	for side in [1, 2]:
+		var half = get_node("P%d" % side)
+		_parts[side] = {"thorns": []}
+		for part in ["Health", "Burst", "Super", "Icons", "PortraitRing"]:
+			_parts[side][part] = half.get_node(part)
+		for part in ["BurstText", "HpText", "Name", "Level", "Combo"]:
+			_parts[side][part] = get_node("%s%d" % [part, side])
+		for i in [1, 2, 3]:
+			_parts[side].thorns.append(half.get_node("PortraitThorn%d" % i))
 		var icons = get_node("P%d/Icons" % side)
 		icons.setup(side == 2, $Ticks.get_font("font"))
 		var lbl = get_node("Name%d" % side)
@@ -99,6 +125,9 @@ func _ready() -> void:
 		var sup = get_node("P%d/Super" % side)
 		_super_home[side] = [sup.position.x, sup.size.x, get_node("Level%d" % side).rect_position.x]
 		_lethal[side] = _lethal_label(side)
+		_small[side] = SmallCounter.new()
+		_small[side].flip = side == 2
+		add_child(_small[side])
 
 
 # Sits on the end of the health bar nearest the clock, where the last of the health is.
@@ -133,6 +162,16 @@ func _add_backings() -> void:
 			half.add_child(s)
 			half.move_child(s, 0)
 			_backings.append(s)
+		# The logo sits on the clock end of the bar, and is never mirrored.
+		var logo = Art.sprite("burst_small")
+		logo.centered = false
+		logo.position = Vector2(280 - logo.texture.get_width() if side == 1 else 360, 27)
+		add_child_below_node(get_node("BurstText%d" % side), logo)
+		_burst_logos[side] = logo
+		var word = Art.sprite("burst_low", Vector2(229 if side == 1 else 384, 32), STRIVE_BURST_WORD)
+		word.centered = false
+		add_child_below_node(logo, word)
+		_burst_words[side] = word
 
 
 func _set_art(on: bool) -> void:
@@ -140,6 +179,8 @@ func _set_art(on: bool) -> void:
 		_add_backings()
 	for piece in _backings:
 		piece.visible = on
+	if not _backings.empty():
+		_backings[0].visible = on and _bars  # the clock's
 	# The game look has its own plain spikes around the clock and portraits.
 	for part in $Clock.get_children():
 		if part.name.begins_with("Thorn"):
@@ -147,6 +188,12 @@ func _set_art(on: bool) -> void:
 	for side in [1, 2]:
 		for i in [1, 2, 3]:
 			get_node("P%d/PortraitThorn%d" % [side, i]).visible = not on
+		for bar in ["Health", "Burst", "Super"]:
+			get_node("P%d/%s" % [side, bar]).set_strive(on)
+		var burst = get_node("P%d/Burst" % side)
+		burst.position = STRIVE_BURST_AT if on else BURST_AT
+		get_node("Popup%d" % side).art = on
+	_move_super()
 
 
 # Strive prints a faint G on its clock. Here it is the game's own ninja.
@@ -179,6 +226,7 @@ func _set_font(strive: bool) -> void:
 		get_node("P%d/Icons" % side).set_strive(strive)
 		get_node("Popup%d" % side).strive = strive
 		get_node("Combo%d" % side).set_strive(strive)
+		_small[side].set_strive(strive)
 
 
 # Long names use the narrower letters.
@@ -195,11 +243,23 @@ func _fit_name(side: int) -> void:
 	_last_name_sig[side] = null
 
 
+# The clock. Each player's half goes with show_side().
+func set_bars(on: bool) -> void:
+	_bars = on
+	for part in [$Clock, $Seconds, $Ticks]:
+		part.visible = on
+	if not _backings.empty():
+		_backings[0].visible = on and bool(_strive_art)
+
+
 func show_side(side: int, on: bool) -> void:
 	for part in ["P%d", "Name%d", "HpText%d", "Level%d", "BurstText%d"]:
 		get_node(part % side).visible = on
 	_smudges[side].visible = on
 	_lethal[side].visible = false
+	if _burst_logos.has(side):
+		_burst_logos[side].visible = false
+		_burst_words[side].visible = false
 	_shown[side] = on
 
 
@@ -230,13 +290,15 @@ func show_state(state: Dictionary, snap: bool, delta: float) -> void:
 	_place_super(state, snap, delta)
 	var combo_on = state.get("combo_on", true)
 	for side in [1, 2]:
+		get_node("Combo%d" % side).set_words(state.get("combo_words", true))
+	for side in [1, 2]:
 		if not combo_on:
 			get_node("Combo%d" % side).show_combo(0, 0, true)
 		_show_player(side, state[side], state.get("combo_style", 0), state.get("combo_scale", true), combo_on, snap, delta)
 
 
 func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool, combo_on: bool, snap: bool, delta: float) -> void:
-	var s = get_node("P%d" % side)
+	var s = _parts[side]
 	# The red section waits at the pre-combo value, then drains once the combo ends.
 	if snap or p.trail >= _trail[side]:
 		_trail[side] = p.trail
@@ -244,28 +306,31 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 		_trail[side] = max(p.trail, _trail[side] - TRAIL_SPEED * delta)
 	var pulse = round((0.5 + 0.5 * sin(_pulse_t * 6.0)) * 8.0) / 8.0
 	var danger = p.hp > 0.0 and p.hp <= 0.25 and p.armor == 0
-	var health = s.get_node("Health")
-	var tones = ORANGE if p.hp <= 0.3 else YELLOW
+	var health = s.Health
+	var tones = ORANGE if p.hp <= 0.3 else (STRIVE_HEALTH if _strive_art else YELLOW)
 	if danger:
 		tones = [DANGER_A[0].linear_interpolate(DANGER_B[0], pulse), DANGER_A[1].linear_interpolate(DANGER_B[1], pulse)]
 	if p.armor > 0:
 		tones = ARMOR if p.armor == 1 else SHOT_ARMOR
 	health.set_tones(tones[0], tones[1])
-	var hp_tone = tones[0]
+	var hp_tone = tones[1] if _strive_art else tones[0]  # the shade under the name
 	health.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ff3848"), 0.45 + 0.45 * pulse) if danger else FRAME_DEFAULT)
 	health.show_values(p.hp, _trail[side], p.predicted)
 	var ring_col = RING_DEFAULT.linear_interpolate(RING_DANGER, 0.5 + 0.45 * pulse) if danger else RING_DEFAULT
-	if s.get_node("PortraitRing").color != ring_col:
-		s.get_node("PortraitRing").color = ring_col
+	if s.PortraitRing.color != ring_col:
+		s.PortraitRing.color = ring_col
 	var thorn_col = THORN_DEFAULT.linear_interpolate(RING_DANGER, 0.5 + 0.45 * pulse) if danger else THORN_DEFAULT
-	for part in ["PortraitThorn1", "PortraitThorn2", "PortraitThorn3"]:
-		if s.get_node(part).color != thorn_col:
-			s.get_node(part).color = thorn_col
+	for part in s.thorns:
+		if part.color != thorn_col:
+			part.color = thorn_col
 	tones = BLUE if p.burst_ready else BLUE_CHARGING
-	s.get_node("Burst").visible = p.burst_enabled
-	s.get_node("Burst").set_tones(tones[0], tones[1])
-	s.get_node("Burst").show_values(1.0 if p.burst_ready else p.burst)
-	var sup = s.get_node("Super")
+	if _strive_art:
+		tones = STRIVE_BURST if p.burst_ready else STRIVE_BURST_CHARGING
+		s.Burst.set_back(STRIVE_BURST_EMPTY)
+	s.Burst.visible = p.burst_enabled
+	s.Burst.set_tones(tones[0], tones[1])
+	s.Burst.show_values(1.0 if p.burst_ready else p.burst)
+	var sup = s.Super
 	var lvl = int(clamp(p.level, 0, 9))
 	if lvl >= 9:
 		sup.set_tones(TENSION_MAX[0], TENSION_MAX[1])
@@ -277,9 +342,13 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 		sup.set_tones(TENSION_LOW[0], TENSION_LOW[1])
 		sup.set_frame(FRAME_DEFAULT)
 	sup.show_values(p.super)
-	s.get_node("Icons").show_counts(p.cancels, p.cancels_max, p.air, p.air_max, p.air_bar)
-	get_node("BurstText%d" % side).visible = _shown[side] and p.burst_ready and p.burst_enabled
-	var hp_lbl = get_node("HpText%d" % side)
+	s.Icons.show_counts(p.cancels, p.cancels_max, p.air, p.air_max, p.air_bar)
+	var ready = _shown[side] and p.burst_ready and p.burst_enabled
+	s.BurstText.visible = ready and not _strive_art
+	if _burst_logos.has(side):
+		_burst_logos[side].visible = ready and _strive_art
+		_burst_words[side].visible = _strive_art and _shown[side] and p.burst_enabled and not p.burst_ready
+	var hp_lbl = s.HpText
 	if hp_lbl.text != p.hp_text:
 		hp_lbl.text = p.hp_text
 	var lethal = p.get("lethal", false) and _shown[side]
@@ -289,14 +358,14 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 		var tone = LETHAL_TONES[int(_pulse_t * 5.0) % 2]
 		if _lethal[side].get_color("font_color") != tone:
 			_lethal[side].add_color_override("font_color", tone)
-	var name_label = get_node("Name%d" % side)
+	var name_label = s.Name
 	var up_name = p.name.to_upper()
 	if name_label.text != up_name:
 		name_label.text = up_name
 		_fit_name(side)
 	var nmat = _name_mats.get(side)
 	if nmat != null:
-		var edge_x = 58.0 + s.get_node("Health").size.x * (1.0 - clamp(p.hp, 0.0, 1.0)) + 1.5
+		var edge_x = 58.0 + s.Health.size.x * (1.0 - clamp(p.hp, 0.0, 1.0)) + 1.5
 		var split = (edge_x - 78.0) if side == 1 else ((640.0 - edge_x) - 448.0)
 		var filled = Color(hp_tone.r * 0.44, hp_tone.g * 0.40, hp_tone.b * 0.34, 0.84)
 		if _strive:  # as in Strive, a soft darker shade of the bar
@@ -313,23 +382,27 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	var lvl_idx = int(clamp(p.level, 0, 9))
 	if _last_level[side] != lvl_idx:
 		_last_level[side] = lvl_idx
-		get_node("Level%d" % side).texture = LEVEL_TEX[lvl_idx]
+		s.Level.texture = LEVEL_TEX[lvl_idx]
 	if combo_on:
-		get_node("Combo%d" % side).show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale, p.get("combo_dmg_text", ""))
-	var super_y = SUPER_TOP.y if _super_top else _super_y + _bottom_away
-	s.get_node("Super").position.y = super_y
-	get_node("Level%d" % side).rect_position.y = super_y - (7 if _super_top else 9)
+		s.Combo.show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale, p.get("combo_dmg_text", ""))
+	var super_y = _super_at().y if _super_top else _super_y + _bottom_away
+	s.Super.position.y = super_y
+	s.Level.rect_position.y = super_y - (7 if _super_top else 9)
+
+
+func _super_at() -> Vector2:
+	return STRIVE_SUPER_TOP if _strive_art else SUPER_TOP
 
 
 func _move_super() -> void:
 	for side in [1, 2]:
 		var sup = get_node("P%d/Super" % side)
 		var home = _super_home[side]
-		sup.position.x = SUPER_TOP.x if _super_top else home[0]
+		sup.position.x = _super_at().x if _super_top else home[0]
 		sup.size.x = SUPER_TOP_WIDTH if _super_top else home[1]
 		sup.update()
 		var level = get_node("Level%d" % side)
-		var x = SUPER_TOP.x + SUPER_TOP_WIDTH - 9
+		var x = _super_at().x + SUPER_TOP_WIDTH - 9
 		level.rect_position.x = home[2] if not _super_top else (x if side == 1 else 640 - x - level.rect_size.x)
 
 
@@ -360,6 +433,7 @@ func show_loose_combo(state: Dictionary, layer, snap: bool) -> void:
 		if _loose_look != [_strive, _strive_art]:
 			counter.set_strive(bool(_strive))
 			counter.set_art(bool(_strive_art))
+		counter.set_words(state.get("combo_words", true))
 		counter.show_combo(p.combo, p.combo_damage, snap, state.combo_style, state.combo_scale, p.combo_dmg_text)
 	_loose_look = [_strive, _strive_art]
 
@@ -385,5 +459,14 @@ func new_match() -> void:
 
 # kind: "super", "burst", "parry", "whiff" or "cancel"
 func popup(side: int, kind: String, text: String = "", tag: String = "", style := 0) -> void:
-	var c = get_node("Combo%d" % side)
-	get_node("Popup%d" % side).show_kind(kind, c.bottom_y(), text, tag, style)
+	get_node("Popup%d" % side).show_kind(kind, max(clear_y, _small[side].bottom_y()), text, tag, style)
+
+
+func small_counter(side: int, strength: float) -> void:
+	get_node("Popup%d" % side).clear()
+	_small[side].drop = max(0.0, clear_y - SMALL_CLEAR)
+	_small[side].play(strength)
+
+
+func clear_small_counter(side: int) -> void:
+	_small[side].stop()

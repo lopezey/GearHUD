@@ -16,6 +16,7 @@ func run():
 	if ResourceLoader.exists("res://GearHUD/Art.gd") and load("res://GearHUD/Art.gd").available():  # the settings only exist with the art
 		_set("text_font", font)
 		_set("hud_art", art)
+	_set("counter_size", 1)  # the full-screen one
 	if OS.get_environment("GEAR_LIGHT") == "1":
 		var back = ColorRect.new()
 		back.color = Color("8794a3")
@@ -42,6 +43,12 @@ func run():
 		game.p1.visible_combo_count = n
 		yield(sec(0.3), "timeout")
 		yield(shot(tag + "combo%d" % n), "completed")
+	if ResourceLoader.exists("res://GearHUD/Art.gd") and load("res://GearHUD/Art.gd").available():
+		_set("combo_words", false)
+		game.p1.visible_combo_count = 17
+		yield(sec(0.3), "timeout")
+		yield(shot(tag + "combo17_plain"), "completed")
+		_set("combo_words", true)
 	game.p1.visible_combo_count = 0
 	yield(sec(0.2), "timeout")
 	yield(shot(tag + "beat"), "completed")
