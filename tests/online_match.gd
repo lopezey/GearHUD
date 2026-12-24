@@ -79,6 +79,11 @@ func run():
 	yield(_wait("match start", "_playing"), "completed")
 	game = main.game
 	var hud = main.get_node_or_null("HudLayer/HudLayer/GearHud")
+	# Only one side delays its KO, and so starts its replay later than the other.
+	if me == "host" and hud != null:
+		var page = main.get_node("ModOptions").menu.menus["GearHUD"]
+		page.set_option("ko_delay", 2)
+		page.refresh_values()
 	print("CHK connected as player ", net.player_id)
 	# Same head start on both sides, so the match reaches a KO in a few turns.
 	for side in [1, 2]:
@@ -91,6 +96,9 @@ func run():
 			yield(sec(1.0), "timeout")
 			yield(shot("versus"), "completed")
 		_log_turn("%d %s" % [i, _state()], i == 0)
+		# The two may never land a hit, so both copies knock player 2 out on the same turn.
+		if i == 12:
+			game.get_player(2).hp = 0
 		var tick = game.current_tick
 		yield(_play_turn(i), "completed")
 		yield(_wait("turn %d result" % i, "_moved", tick), "completed")
@@ -99,6 +107,11 @@ func run():
 	if hud != null:
 		print("CHK names ", hud.get_node("Name1").text, " ", hud.get_node("Name2").text, " shown=", hud.visible)
 	yield(shot("online"), "completed")
-	yield(sec(1.5), "timeout")
+	# Long enough for both replays to begin.
+	var ended = OS.get_ticks_msec()
+	while main.game == game and OS.get_ticks_msec() - ended < 7000:
+		yield(get_tree(), "idle_frame")
+	print("CHK finished, replay began after ", (OS.get_ticks_msec() - ended) / 1000.0, " s")
+	yield(sec(max(0.5, 7.0 - (OS.get_ticks_msec() - ended) / 1000.0)), "timeout")
 	print("CHK online done")
 	get_tree().quit()

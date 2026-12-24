@@ -58,6 +58,9 @@ func _ready():
 	var flash = page.add_number_slider("counter_flash", "COUNTER! flash brightness (%)", 100, {"min_value": 0, "max_value": 100})
 	flash.slider.scrollable = false  # the wheel scrolls the page, even over the slider
 	page.add_bool("ko", "KO (SLASH!)", true)
+	var ko_delay = page.add_number_slider("ko_delay", "KO (SLASH!) delay (seconds)", 0,
+		{"min_value": 0, "max_value": 3, "step": 0.1, "rounded": false})
+	ko_delay.slider.scrollable = false
 	page.add_bool("super", "SUPER", true)
 	page.add_bool("burst", "BURST!", true)
 	page.add_bool("parry", "PARRY", true)
