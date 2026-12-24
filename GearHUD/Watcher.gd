@@ -14,6 +14,8 @@ var adapter = null
 var _game = null
 var _counter = null
 var _ko = null
+var _ko_next = []  # what the KO will say once its delay is over
+var _ko_wait = 0.0
 var _tick = -1
 var _rest = 0
 var _big_rest = 0
@@ -34,7 +36,7 @@ func _ready() -> void:
 	adapter.connect("intro_cut_short", self, "_hush")
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var game = adapter.current_game()
 	if game == null:
 		return
@@ -46,6 +48,7 @@ func _physics_process(_delta: float) -> void:
 			_counter.stop()
 		if is_instance_valid(_ko):
 			_ko.stop()
+		_ko_next = []
 		_clear_small()
 		_zoom.stop()
 		_hush()
@@ -53,6 +56,10 @@ func _physics_process(_delta: float) -> void:
 		_old = {}
 	elif not _replays.playback:
 		_zoom.stop()
+	if not _ko_next.empty():
+		_ko_wait -= delta
+		if _ko_wait <= 0.0:
+			_show_ko()
 	if is_instance_valid(_ko):
 		_ko.set_shown(_can_show() and _option("ko", true))
 	if game.current_tick == _tick and not _old.empty():
@@ -66,6 +73,7 @@ func _attach(game) -> void:
 	_game = game
 	_tick = game.current_tick
 	_old = {}
+	_ko_next = []
 	_rested()
 	# KO and COUNTER! live inside the match: above any stage background, behind the fighters.
 	# Keep _counter at index 0 so existing tests inspecting child 0 keep working.
@@ -214,8 +222,6 @@ func _on_super_started(_ticks, side: int) -> void:
 func _on_game_won(winner: int) -> void:
 	if not _can_show() or not _option("ko", true):
 		return
-	_counter.stop()
-	_clear_small()
 	var p1 = _game.get_player(1)
 	var p2 = _game.get_player(2)
 	var timeout = _game.get_ticks_left() <= 0 and p1.hp > 0 and p2.hp > 0
@@ -231,14 +237,31 @@ func _on_game_won(winner: int) -> void:
 		var l = _game.get_player(3 - winner)
 		if w.hp >= _get(w, "MAX_HEALTH", 1) and l.hp <= 0:
 			word = "PERFECT"
+	var line = "draw" if timeout else "double_ko"
+	if winner != 0:
+		line = {"TIME'S UP": "time_up", "PERFECT": "perfect", "SLASH!": "slash"}[word]
+	_ko_next = [winner, word, banner, line]
+	_ko_wait = clamp(float(_option("ko_delay", 0)), 0.0, 3.0)
+	if _ko_wait <= 0.0:
+		_show_ko()
+	elif _get(_game, "game_end_tick", null) != null:
+		# The replay starts two seconds after the hit, which is only just enough for SLASH!.
+		# Hold it back by the same delay. Nothing else in the game reads this.
+		_game.game_end_tick += int(ceil(_ko_wait * 60.0))
+
+
+func _show_ko() -> void:
+	var next = _ko_next
+	_ko_next = []
+	if not is_instance_valid(_ko) or not _can_show() or not _option("ko", true):
+		return
+	_counter.stop()
+	_clear_small()
 	_ko.strive = _strive_font()
 	_ko.art = _strive_art()
-	_ko.play(winner, word, banner)
+	_ko.play(next[0], next[1], next[2])
 	_hush()
-	if winner == 0:
-		_say("draw" if timeout else "double_ko")
-	else:
-		_say({"TIME'S UP": "time_up", "PERFECT": "perfect", "SLASH!": "slash"}[word])
+	_say(next[3])
 
 
 func _watch(side: int, f) -> void:
