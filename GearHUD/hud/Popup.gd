@@ -12,6 +12,7 @@ const KINDS = {
 }
 const MAX_WIDTH = 144.0
 const TOP = 59.0
+const GOLD = Color("f7a838")
 export(Font) var small_font = null
 export(Font) var tag_font = null
 export var flip = false
@@ -19,6 +20,9 @@ const Art = preload("res://GearHUD/Art.gd")
 var strive = true
 var art = false
 var _logo: Sprite = null
+var _brush: Sprite = null
+var _initial: Label = null
+var faded_at = null  # where REVERSAL goes in the Strive look. ComboStage draws it, behind the fighters
 var _kind = ""
 var _tween: SceneTreeTween
 
@@ -43,12 +47,30 @@ func show_kind(kind: String, below := 0.0, text_override: String = "", tag: Stri
 	var y = max(TOP, below) + (12.0 if not tag.empty() else 0.0)
 	var width = _place($Word, title, font, Color("c9d0d6") if kind == "whiff" else ink, y)
 	var logo = art and kind == "burst" and not compact
-	$Word.visible = not logo
+	var faded = art and kind == "reversal" and not compact
+	$Word.visible = not logo and not faded
+	if faded:
+		var plain = Art.tex("reversal").get_width()
+		faded_at = Vector2(588 - plain if flip else 52, y + 24)  # Strive's own spot, in from the edge
+	var tall = art and kind == "punish" and not compact
+	if tall:
+		width = _capital("P", "UNISH", y)
 	if logo:
 		_show_logo(y)
 	$Tag.visible = not tag.empty()
 	if $Tag.visible:
 		_place($Tag, tag, tag_font, Color("ffd415") if compact else Color("f4f1e8"), y - 12)
+	if art and not compact and not faded:
+		var foot = $Word.rect_position.y + $Word.get_font("font").get_ascent()
+		if logo:
+			Art.banner(_stroke(), "punish", _logo.position.x, _logo.texture.get_width(), 6, _logo.position.y + _logo.texture.get_height() - 7, flip)
+		elif tall:
+			Art.banner(_stroke(), "punish", _initial.rect_position.x, width, 24, foot, flip)
+		else:
+			# Under a tag the lower half is the whole word.
+			if $Tag.visible:
+				width = max(width, $Tag.get_minimum_size().x * $Tag.rect_scale.x)
+			Art.banner(_stroke(), "word" if $Tag.visible or font == small_font else "line", 628 - width if flip else 9.0, width, 6, foot - (1 if font == small_font else 3), flip)
 	if compact:
 		var end = width + 18
 		_add_band(-12, end-5, y-2, 15, Color("10141a"))
@@ -66,6 +88,38 @@ func show_kind(kind: String, below := 0.0, text_override: String = "", tag: Stri
 	_tween.tween_property(self, "modulate:a", 0.0, 0.17)
 	_tween.parallel().tween_property(self, "position:x", offset, 0.17)
 	_tween.tween_callback(self, "hide")
+
+
+# Gold, with an oversized first letter, like the small COUNTER.
+func _capital(first: String, rest: String, y: float) -> float:
+	if _initial == null:
+		_initial = Label.new()
+		_initial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_initial)
+	var fonts = [Art.font(strive, 44 if strive else 36, 1, Art.RIM), Art.font(strive, 29 if strive else 18, 1, Art.RIM)]
+	var widths = [fonts[0].get_string_size(first).x - 2, fonts[1].get_string_size(rest).x]
+	var x = 628 - widths[0] - widths[1] if flip else 12
+	var labels = [_initial, $Word]
+	for i in range(2):
+		labels[i].text = [first, rest][i]
+		labels[i].add_font_override("font", fonts[i])
+		labels[i].add_color_override("font_color", GOLD)
+		labels[i].rect_scale.x = 1
+		labels[i].rect_size = Vector2.ZERO
+	_initial.rect_position = Vector2(round(x), y - 4)
+	# Strive's first letter hangs a little under the line of the others.
+	$Word.rect_position = Vector2(round(x + widths[0]), round(y - 5 + fonts[0].get_ascent() - fonts[1].get_ascent()))
+	_initial.visible = true
+	return widths[0] + widths[1]
+
+
+func _stroke() -> Sprite:
+	if _brush == null:
+		_brush = Sprite.new()
+		add_child(_brush)
+		move_child(_brush, 0)
+	_brush.visible = true
+	return _brush
 
 
 # The BURST lettering from Strive, in place of the typed word.
@@ -101,6 +155,11 @@ func clear() -> void:
 		old.queue_free()
 	if _logo != null:
 		_logo.visible = false
+	if _brush != null:
+		_brush.visible = false
+	if _initial != null:
+		_initial.visible = false
+	faded_at = null
 	visible = false
 
 

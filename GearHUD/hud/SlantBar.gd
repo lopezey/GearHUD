@@ -6,6 +6,7 @@ const FRAME = Color("4d5d68")
 const EMPTY = Color(0.043, 0.047, 0.063, 0.48)
 const INK = Color("0b0c10")
 const NOTCH = Color(0.847, 0.827, 0.867, 0.6)
+const SECTION = Color(0.043, 0.047, 0.063, 0.62)
 const LOST = Color("c4182a")
 const STRIVE_BACK = Color(0.05, 0.04, 0.06, 0.82)
 const TENSION_BACK = Color(0.17, 0.17, 0.20, 0.62)
@@ -25,6 +26,7 @@ var _predicted = -1.0
 var _frame = FRAME
 var _strive = false
 var _back = STRIVE_BACK
+var _sections = 0
 
 
 # Strive's own gauge: straight, frameless, shading from `highlight` at the outer edge
@@ -65,6 +67,25 @@ func set_frame(tone: Color) -> void:
 	if tone != _frame:
 		_frame = tone
 		update()
+
+
+# Thin lines that split the gauge into this many equal parts. 0 for none.
+func set_sections(count: int) -> void:
+	if count != _sections:
+		_sections = count
+		update()
+
+
+# Dark over the fill, and light where the gauge is empty so that they still show.
+func _draw_sections() -> void:
+	for i in range(1, _sections):
+		var share = float(i) / _sections
+		var x = round(size.x * (share if from_left else 1.0 - share))
+		var tone = SECTION if share < max(_value, _lost) else FRAME
+		if _strive:
+			draw_rect(Rect2(x, 0, 1, size.y), tone)
+		else:
+			_slab(x, x + 1, 0, size.y, tone)
 
 
 func _slab(x0: float, x1: float, y0: float, y1: float, tone: Color) -> void:
@@ -128,6 +149,7 @@ func _draw_strive() -> void:
 	if _predicted >= 0.0 and _predicted < _value:
 		var tone = Color(0.77, 0.09, 0.16, 0.6)
 		_share(_predicted, _value, tone, tone)
+	_draw_sections()
 	if notch > 0.0 and notch < 1.0 and _value < 1.0:  # the big BURST covers it when full
 		var nx = round(size.x * (notch if from_left else 1.0 - notch))
 		draw_rect(Rect2(nx, -1, 1, size.y + 2), NOTCH)
@@ -155,6 +177,7 @@ func _draw() -> void:
 		_slab(0, x, 1, 3, hi_c)
 		if _predicted >= 0.0 and _predicted < _value:
 			_slab(round(w * _predicted), x, 0, h, Color(0.77, 0.09, 0.16, 0.6))
+		_draw_sections()
 		if notch > 0.0 and notch < 1.0:
 			var nx = round(w * notch)
 			_slab(nx - 1, nx + 2, -1, h + 1, INK)
@@ -167,6 +190,7 @@ func _draw() -> void:
 	_slab(x, w, 1, 3, hi_c)
 	if _predicted >= 0.0 and _predicted < _value:
 		_slab(x, round(w * (1.0 - _predicted)), 0, h, Color(0.77, 0.09, 0.16, 0.6))
+	_draw_sections()
 	if notch > 0.0 and notch < 1.0:
 		var nx = round(w * (1.0 - notch))
 		_slab(nx - 1, nx + 2, -1, h + 1, INK)

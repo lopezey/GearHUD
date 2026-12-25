@@ -27,19 +27,19 @@ func run():
 	yield(sec(0.15), "timeout")
 	yield(turn("NunChukLight", null, "Wait", null), "completed")
 	yield(sec(0.25), "timeout")
-	print("CHK combo_classic | vis=", h.get_node("Combo1").visible, " style=", h.get_node("Combo1")._style)
+	print("CHK combo_classic | vis=", game.get_node("GearCombo").get_child(0).visible, " style=", game.get_node("GearCombo").get_child(0)._style)
 	yield(shot("online_classic_combo"), "completed")
 
 	# Switch Mod Options to Strive combo style -> capture 2 hits!
 	_set("combo_style", 1)
 	yield(sec(0.28), "timeout")
-	print("CHK combo_strive_2 | vis=", h.get_node("Combo1").visible, " style=", h.get_node("Combo1")._style)
+	print("CHK combo_strive_2 | vis=", game.get_node("GearCombo").get_child(0).visible, " style=", game.get_node("GearCombo").get_child(0)._style)
 	yield(shot("strive_combo_2"), "completed")
 
 	# Preview 99 hits in Strive style!
 	game.p1.visible_combo_count = 99
 	yield(sec(0.28), "timeout")
-	print("CHK combo_strive_99 | hits=", h.get_node("Combo1")._hits, " bars=", h.get_node("Combo1")._vis_bars.size())
+	print("CHK combo_strive_99 | hits=", game.get_node("GearCombo").get_child(0)._hits, " bars=", game.get_node("GearCombo").get_child(0)._vis_bars.size())
 	yield(shot("strive_combo_99"), "completed")
 
 	# Drop combo to trigger Strive "Beat" finish stamp!

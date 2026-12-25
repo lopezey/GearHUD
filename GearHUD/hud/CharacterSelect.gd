@@ -37,6 +37,7 @@ const FILTERS = ["all","favorites","base","modded"]
 const WIDTHS = [42,78,48,63]
 var _last_search = ""
 var _other = false
+var _change = null  # click a side to change its pick, unless YourOnlySelect does that
 var _rules = preload("res://GearHUD/hud/MatchRules.gd").new()
 var style = 0
 var _alt = null
@@ -100,7 +101,13 @@ func _font(size, outline = -1):
 	f.outline_color = INK
 	return Art.small(strive, f)
 
+# A place is kept as margins. The screen can have no size while it opens or closes, and a
+# position put back then ends up half a screen away once it gets one.
 func _save(n, key):
+	if key in ["rect_position", "rect_size"]:
+		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+			_save(n, side)
+		return
 	var nid = n.get_instance_id()
 	if not _saved.has(nid):
 		_saved[nid] = [n, {}]
@@ -175,6 +182,9 @@ func setup(owner_css, sel_style = 0, strive_font = true):
 		if _other:
 			_save(css._marks[i+1],"rect_position")
 			_fade(css._hints[i+1])
+	if not _other:
+		_change = preload("res://GearHUD/hud/ChangePick.gd").new()
+		_change.setup(self)
 	if _other:
 		var x = 198 if style > 0 else 135
 		var tws = [40,74,46,60] if style > 0 else WIDTHS
@@ -278,6 +288,21 @@ func _filter_pick(index):
 func _step(direction):
 	page = int(clamp(page + direction, 0, pages-1))
 
+func hint(i):
+	return css._hints[i+1].visible if _other else _change.hint(i+1)
+
+func _popup_open():
+	var cap_dim = css.get_node_or_null("%TextureCapDim")
+	if search.options_panel.visible or (cap_dim != null and cap_dim.visible):
+		return true
+	var codex_layer = css.get("__tri_char_codex__options_layer")
+	if is_instance_valid(codex_layer) and codex_layer.visible:
+		return true
+	for data in _sides:
+		if data[0].style_menu.visible or data[0].random_menu.visible:
+			return true
+	return false
+
 func _input(event):
 	if event is InputEventMouseButton and event.pressed and is_visible_in_tree():
 		var hit_rect = Rect2(140,40,360,285) if style > 0 else Rect2(12,217,616,112)
@@ -285,15 +310,8 @@ func _input(event):
 			return
 		if style > 0 and not _rules.compact:
 			return
-		var cap_dim = css.get_node_or_null("%TextureCapDim")
-		if search.options_panel.visible or (cap_dim != null and cap_dim.visible):
+		if _popup_open():
 			return
-		var codex_layer = css.get("__tri_char_codex__options_layer")
-		if is_instance_valid(codex_layer) and codex_layer.visible:
-			return
-		for data in _sides:
-			if data[0].style_menu.visible or data[0].random_menu.visible:
-				return
 		if event.button_index in [BUTTON_WHEEL_UP,BUTTON_WHEEL_DOWN]:
 			_step(1 if event.button_index == BUTTON_WHEEL_DOWN else -1)
 			get_tree().set_input_as_handled()
@@ -338,8 +356,11 @@ func _side(i):
 	var portrait = data[8]
 	if not _other:
 		var hide_banner = portrait.is_visible_in_tree() and portrait.texture != null and portrait.modulate.a > 0.25
-		_save(banner, "self_modulate")
-		banner.self_modulate.a = 0.0 if hide_banner else 1.0
+		# Not self_modulate: a fighter with art of its own (Gyre) hides the game's with that.
+		_save(banner, "modulate")
+		banner.modulate.a = 0.0 if hide_banner else 1.0
+		_save(portrait, "self_modulate")
+		portrait.self_modulate.a = 0.0 if _change.empty(i+1) else _saved_get(portrait, "self_modulate").a
 	_place(portrait,56 if i==0 else 520,148,64,64) if style > 0 else _place(portrait,74 if i==0 else 502,54,64,64)
 	var sx = (14 if i==0 else 542) if style > 0 else (19 if i==0 else (531 if _other else 485))
 	var sy = 314 if style > 0 else 199
@@ -377,6 +398,8 @@ func _side(i):
 						btn.add_stylebox_override("normal", _box(wing, accent, 1, 3, 1, 1, 6, 1))
 
 func refresh():
+	if not _other:
+		_change.refresh(_popup_open())
 	position.x = round(max(0.0, (css.rect_size.x - 640.0) * 0.5))
 	_rules.position.x = position.x
 	_rules.refresh(self)
@@ -592,6 +615,8 @@ func _draw():
 						break
 		elif pick != null and shown!="":
 			picks[i] = pick.get("name","")
+		elif _change.empty(i+1):
+			shown = ""
 		showns[i] = shown
 		wms[i] = wm
 	if style > 0 and _alt != null:
@@ -634,7 +659,7 @@ func _draw():
 			_banner_wordmark(wm[0],96 if left else 544,184)
 		else:
 			_text(shown.to_upper(),96 if left else 544,184,128,Color.white,true,true)
-		if _other and css._hints[i+1].visible:
+		if hint(i):
 			_hint_tab(left,col)
 		var x = 19 if left else (531 if _other else 485)
 		_button(display.style_menu_button,x,199,65,"STYLES")
@@ -665,7 +690,10 @@ func _draw():
 	else:
 		if css.selecting_label.visible:
 			_bar(219,170,197,18,5,INK)
-			_text(css.selecting_label.text,320,179,192,side_tint(css.current_player-1))
+			if css.singleplayer and _change.picked(1) and _change.picked(2):
+				_text("READY TO FIGHT",320,179,192,BONE)
+			else:
+				_text(css.selecting_label.text,320,179,192,side_tint(css.current_player-1))
 		_button(_arrows[0],244,194,18,"<")
 		_button(_arrows[1],371,194,18,">")
 		if css.loadingLabel.visible and css.loadingLabel.percent_visible>0 and css.loadingLabel.text!="":

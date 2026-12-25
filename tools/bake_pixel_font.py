@@ -34,7 +34,7 @@ BY_HAND = {9: {
     "O": ".####. ##..## ##..## ##.### ##.### ###.## ###.## ##..## ##..## .####.",
     "P": "#####. ##..## ##..## ##..## ##..## #####. ##.... ##.... ##.... ##....",
     "Q": ".####. ##..## ##..## ##..## ##..## ##..## ##..## ##.### ##..## .###.#",
-    "R": "#####. ##..## ##..## ##..## #####. ####.. ##.##. ##.##. ##..## ##..##",
+    "R": "#####. ##..## ##..## ##..## #####. ##..## ##..## ##..## ##..## ##..#.",
     "a": ".###. #..## ...## .#### ##.## ##.## .####",
     "e": ".###. ##.## ##.## ##### ##... ##.## .###.",
     "g": ".#### ##.## ##.## ##.## ##.## ##.## .#### ...## ####.",
@@ -83,7 +83,7 @@ BY_HAND = {9: {
     "O": ".#####. ###..## ###.### ####.## ####.## ###..## ###..## .#####.",
     "P": "######. ###..## ###..## ###..## ######. ###.... ###.... ###....",
     "Q": ".#####. ###..## ###..## ###..## ###..## ####.## ###.##. .###.##",
-    "R": "######. ###..## ###..## ###..## ######. #####.. ###.##. ###..##",
+    "R": "######. ###..## ###..## ######. ###..## ###..## ###..## ###..#.",
     "S": ".#####. ###..## ###.... .#####. ....### ....### ###..## .#####.",
     "T": "######## ..###... ..###... ..###... ..###... ..###... ..###... ..###...",
     "U": "###..## ###..## ###..## ###..## ###..## ###..## ###..## .#####.",
@@ -120,6 +120,8 @@ def glyph(ch, cap):
         if len(rows) == cap + 1:  # drawn one row taller: drop the first repeated row
             del rows[next(i for i in range(2, len(rows)) if rows[i] == rows[i - 1])]
         return np.array(rows), len(rows) - (DROP.get(ch, 0) if cap == 9 else 0)
+    if ch == "R":
+        return strive_r(cap), cap
     face = ImageFont.truetype(sys.argv[1], round(cap * SS / 0.8))
     pad = SS * 4
     w, h = int(face.getlength(ch)) + pad * 2, (cap * 2) * SS
@@ -145,37 +147,58 @@ def glyph(ch, cap):
     rows = best[1]
     cols = np.where(rows.any(0))[0]
     rows = rows[:, cols[0]:cols[-1] + 1]
-    return open_leg(rows) if ch == "R" else rows, cap + cap // 2
+    return rows, cap + cap // 2
 
 
-def open_leg(rows):
-    """Strive's R has only a sliver between its legs, so at these sizes it reads as a B."""
-    used = np.where(rows.any(1))[0]
-    height = len(used)
-    gap, leg = (3, 3) if height < 19 else (3, 4) if height < 23 else (4, 5)
-    out = np.hstack([rows, np.zeros((len(rows), 1), bool)])
-    waist = next(y for y in used if y > used[0] + height // 2 and np.diff(np.where(rows[y])[0]).max() > 1)
-    stem = int(np.argmin(rows[waist])) - 1
-    out[waist:used[-1] + 1] = False
-    out[waist:used[-1] + 1, :stem] = True
-    out[waist:used[-1] + 1, stem + gap:stem + gap + leg] = True
-    return out[:, :np.where(out.any(0))[0][-1] + 1]
+# Strive's R without its cracks, in the font's own units: left edge 35, slit 241 to 303, right edge 493.
+R_SHAPE = [(35, 791), (270, 791), (380, 785), (440, 757), (475, 710), (490, 640), (493, 570), (488, 500), (472, 455),
+    (440, 428), (380, 413), (445, 388), (485, 340), (493, 270), (493, 185), (303, 0), (303, 310), (285, 350), (241, 357), (241, 0), (35, 0)]
+R_HOLE = [(241, 656), (285, 648), (303, 610), (303, 490), (241, 417)]
+
+
+def strive_r(cap):
+    """The R traced on whole pixels, so that its slit is never lost or smeared."""
+    each = cap / 791
+    slit = max(1, round(62 * each))
+    ends = [0, round(206 * each)]
+    ends += [ends[1] + slit, ends[1] + slit + round(190 * each)]
+    big = Image.new("L", (ends[3] * SS, cap * SS))
+    for shape, tone in ((R_SHAPE, 255), (R_HOLE, 0)):
+        ImageDraw.Draw(big).polygon([(np.interp(x, [35, 241, 303, 493], ends) * SS, (791 - y) * each * SS) for x, y in shape], fill=tone)
+    return np.asarray(big, float).reshape(cap, SS, ends[3], SS).mean((1, 3)) > 127
 
 
 def outline(rows, base):
+    """The pixels as whole shapes: every edge between ink and paper, followed around."""
+    ink = {(x, y) for y, row in enumerate(rows) for x, on in enumerate(row) if on}
+    steps = {}  # corner: the corners its edges lead to, ink always on the same hand
+    for x, y in ink:
+        for beside, a, b in (((x, y - 1), (x, y), (x + 1, y)), ((x + 1, y), (x + 1, y), (x + 1, y + 1)),
+                             ((x, y + 1), (x + 1, y + 1), (x, y + 1)), ((x - 1, y), (x, y + 1), (x, y))):
+            if beside not in ink:
+                steps.setdefault(a, []).append(b)
     pen = TTGlyphPen(None)
-    for y, row in enumerate(rows):
-        x = 0
-        while x < len(row):
-            if row[x]:
-                end = x
-                while end < len(row) and row[end]:
-                    end += 1
-                top, bottom = (base - y) * UNIT, (base - y - 1) * UNIT
-                pen.moveTo((x * UNIT, bottom)); pen.lineTo((x * UNIT, top))
-                pen.lineTo((end * UNIT, top)); pen.lineTo((end * UNIT, bottom)); pen.closePath()
-                x = end
-            x += 1
+    while steps:
+        start = at = min(steps)
+        way, corners = None, []
+        while True:
+            ahead = steps[at]
+            # Where two pixels touch by a corner, turn right to stay on the same one.
+            to = ahead[0] if len(ahead) == 1 else next(b for b in ahead if (b[0] - at[0], b[1] - at[1]) == (-way[1], way[0]))
+            ahead.remove(to)
+            if not ahead:
+                del steps[at]
+            now = (to[0] - at[0], to[1] - at[1])
+            if now != way:
+                corners.append(at)
+            way, at = now, to
+            if at == start:
+                break
+        points = [(x * UNIT, (base - y) * UNIT) for x, y in corners]
+        pen.moveTo(points[0])
+        for p in points[1:]:
+            pen.lineTo(p)
+        pen.closePath()
     return pen.glyph()
 
 

@@ -1,4 +1,4 @@
-# The search box over the character list in Mod Options. Run with a few modded characters.
+# The search box over the character list in Mod Options. Run with Yellow, Primal and Hacker.
 func _shown(picker):
 	var out = []
 	for row in picker._rows.get_children():
@@ -35,10 +35,10 @@ func run():
 	var all = _shown(picker)
 	print("CHK all ", all)
 	var first = picker._rows.get_child(2).get_meta("character")
-	yield(_type(picker, "KIR"), "completed")
+	yield(_type(picker, "YEL"), "completed")
 	yield(sec(0.2), "timeout")
-	var kirin = _shown(picker)
-	print("CHK typed ", picker._search.text, " -> ", kirin)
+	var yellow = _shown(picker)
+	print("CHK typed ", picker._search.text, " -> ", yellow)
 	yield(shot("search"), "completed")
 	for row in picker._rows.get_children():
 		if row is CheckButton and row.visible:
@@ -63,6 +63,6 @@ func run():
 	yield(sec(0.2), "timeout")
 	folded = folded and picker._rows.is_visible_in_tree() and picker._hint.text == "Hide"
 	print("CHK folds and keeps picks ", folded)
-	var good = folded and all.size() > 2 and kirin == ["Kirin"] and other == ["H4CK3R"] and none and _shown(picker) == all and saved == ["Kirin"]
+	var good = folded and all.size() > 2 and yellow == ["Yellow"] and other == ["H4CK3R"] and none and _shown(picker) == all and saved == ["Yellow"]
 	print("CHK search ", "PASS" if good else "FAIL")
 	get_tree().quit(0 if good else 1)

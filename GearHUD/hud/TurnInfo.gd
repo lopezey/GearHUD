@@ -8,6 +8,7 @@ var _number
 var _pixel_font
 var _pixel_number = Art.font(false, 18, 1, INK)
 var _strive = null
+var _painted = false
 var _moves = {1: [], 2: []}
 var _values = ["", ""]
 var _bar_y = 257.0
@@ -24,6 +25,13 @@ func set_strive(on: bool) -> void:
 		_strive = on
 		_font = Art.small(on, _pixel_font)
 		_number = Art.small(on, _pixel_number)
+		update()
+
+
+# Strive's faint banner behind the feet of the letters, in place of the slanted plate.
+func set_art(on: bool) -> void:
+	if on != _painted:
+		_painted = on
 		update()
 
 
@@ -71,12 +79,15 @@ func _draw():
 		var sign_ = 1 if side == 1 else -1
 		var pos = Vector2(239 if side == 1 else 401,56+_drop)
 		draw_set_transform(pos,0,Vector2(sign_,1))
-		_strip(-49,-10,97,20,7,Color("39434d"))
-		_strip(-47,-9,94,18,6,INK)
-		_strip(-48,-9,24,18,6,Color("662031"))
-		_strip(-49,7,84,3,5,Color("c4182a"))
-		_strip(32,7,6,3,2,Color("ffd415"))
-		_strip(39,7,3,3,2,Color("ffd415"))
+		if _painted:
+			draw_texture(Art.tex("brush_move"), Vector2(-62, -6), Art.BANNER)
+		else:
+			_strip(-49,-10,97,20,7,Color("39434d"))
+			_strip(-47,-9,94,18,6,INK)
+			_strip(-48,-9,24,18,6,Color("662031"))
+			_strip(-49,7,84,3,5,Color("c4182a"))
+			_strip(32,7,6,3,2,Color("ffd415"))
+			_strip(39,7,3,3,2,Color("ffd415"))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		if m[0] != null:
 			draw_texture_rect(m[0],Rect2(pos.x-35*sign_-8,46+_drop,16,16),false)

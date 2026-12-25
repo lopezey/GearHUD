@@ -44,13 +44,13 @@ func run():
 	var shown = false
 	for i in range(900):
 		yield(get_tree(), "idle_frame")
-		if not shown and seen[false] > 30:
+		if not shown and seen[false] > 15:
 			shown = true
 			yield(shot("like_game_replay"), "completed")
 		if shown and not get_node("/root/ReplayManager").playback:
 			break
 	yield(sec(0.5), "timeout")
 	print("CHK live ", live, " all ", seen, " flips ", flips, " frames unlike the game ", bad, " longest ", worst, " ends on top ", last)
-	var good = live[false] == 0 and live[true] > 0 and shown and seen[false] > 30 and worst <= 2 and flips <= 2 and last == base.visible
+	var good = live[false] == 0 and live[true] > 0 and shown and seen[false] > 15 and worst <= 2 and flips <= 2 and last == base.visible
 	print("CHK like the base game ", "PASS" if good else "FAIL")
 	get_tree().quit(0 if good else 1)

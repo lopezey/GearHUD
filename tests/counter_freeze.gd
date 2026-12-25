@@ -36,6 +36,9 @@ func run():
 	check("a live match never freezes", not live_pause)
 	var live = _facts(game)
 	yield(_replay(), "completed")
+	# The HUD may add its word a frame after the replay's match appears.
+	while not "hold_until" in game.get_child(0):
+		yield(get_tree(), "idle_frame")
 	var word = game.get_child(0)
 	var shown = 0.0
 	var frozen = 0.0

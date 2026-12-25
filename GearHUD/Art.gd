@@ -11,6 +11,8 @@ const PIXEL_CUTS = [12, WIDE, 20, 24, 29, 32]  # sizes redrawn on the pixel grid
 const CACHE = {}  # constant containers are shared by every user of this script
 
 const PINK = Color("f296a5")
+const BANNER = Color(1, 1, 1, 0.36)
+const RIM = Color("3d2208")  # the thin edge of Strive's gold words
 
 
 static func available() -> bool:
@@ -35,6 +37,21 @@ static func tex(name: String) -> Texture:
 			texture.create_from_image(image, flags)
 		CACHE[name] = texture
 	return CACHE[name]
+
+
+# Strive's own banner behind COUNTER, PUNISH and the other callouts: a faint one behind the lower
+# half of the word, rough where the word starts and square `past` its end. `x` and `width` are the
+# word's, `foot` its baseline.
+static func banner(node: Sprite, name: String, x: float, width: float, past: int, foot: float, flip: bool) -> void:
+	node.texture = tex("brush_" + name)
+	var size = node.texture.get_size()
+	size.x = min(size.x, round(width) + 5 + past)
+	node.centered = false
+	node.region_enabled = true
+	node.region_rect = Rect2(Vector2.ZERO, size)
+	node.flip_h = flip
+	node.modulate = BANNER
+	node.position = Vector2(round(x) - (past if flip else 5), round(foot) + 7 - size.y)
 
 
 # The Strive look's super level numbers, cut from one strip.

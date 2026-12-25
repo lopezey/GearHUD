@@ -115,19 +115,30 @@ func _say(line: String, volume := 0.0) -> void:
 	if not Art.available() or mode == 3 or (mode == 0 and not _strive_art()) or (mode == 2 and not _in_replay()):
 		return
 	if not _voices.has(line):
-		var file = File.new()
 		var player = AudioStreamPlayer.new()
 		player.bus = "Fx"
 		add_child(player)
-		if file.open("res://GearHUD/art/%s.ogg" % line, File.READ) == OK:
+		var sound = _bytes(line + ".ogg")
+		# Byte 5 marks the start of a whole file. The rest share one set of tables, stored once.
+		if sound.size() > 5 and not sound[5] & 2:
+			sound = _bytes("voice.head") + sound
+		if not sound.empty():
 			var stream = AudioStreamOGGVorbis.new()
-			stream.data = file.get_buffer(file.get_len())  # before the player gets it
+			stream.data = sound  # before the player gets it
 			player.stream = stream
-			file.close()
 		_voices[line] = player
 	_voices[line].volume_db = volume
 	if _voices[line].stream != null:
 		_voices[line].play()
+
+
+func _bytes(name: String) -> PoolByteArray:
+	var file = File.new()
+	if file.open("res://GearHUD/art/" + name, File.READ) != OK:
+		return PoolByteArray()
+	var bytes = file.get_buffer(file.get_len())
+	file.close()
+	return bytes
 
 
 func _hush() -> void:

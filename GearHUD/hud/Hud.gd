@@ -62,7 +62,6 @@ const BAR_NAME_SHADER = preload("res://GearHUD/hud/BarName.gdshader")
 
 const Art = preload("res://GearHUD/Art.gd")
 const SMALL_CLEAR = 60.0  # what the small COUNTER already leaves room for
-const COMBO = preload("res://GearHUD/hud/Combo.tscn")
 const SmallCounter = preload("res://GearHUD/hud/SmallCounter.gd")
 
 var _trail = {1: 1.0, 2: 1.0}
@@ -77,6 +76,7 @@ var _strive_art = null
 var _backings = []
 var _bars = true
 var clear_y = 0.0  # pop-ups start below this, when another mod draws the bars
+var notes_y = {1: 0.0, 2: 0.0}  # and below what other mods write under the portraits
 var _super_bottom = SUPER_BOTTOM
 var _super_y = SUPER_BOTTOM - ACTION_CLEARANCE
 var _super_top = false
@@ -86,8 +86,8 @@ var _lethal = {}
 var _small = {}
 var _burst_logos = {}
 var _burst_words = {}  # shown while it fills up
-var _loose = null  # the combo counters shown while the rest of the HUD is hidden
-var _loose_look = null
+var _icons = {}  # the Lethal Indicator mod's own picture
+var _numbers = {}  # exact super and burst
 var _pulse_t = 0.0
 var _parts = {}  # what _show_player touches every frame
 
@@ -99,7 +99,7 @@ func _ready() -> void:
 		_parts[side] = {"thorns": []}
 		for part in ["Health", "Burst", "Super", "Icons", "PortraitRing"]:
 			_parts[side][part] = half.get_node(part)
-		for part in ["BurstText", "HpText", "Name", "Level", "Combo"]:
+		for part in ["BurstText", "HpText", "Name", "Level"]:
 			_parts[side][part] = get_node("%s%d" % [part, side])
 		for i in [1, 2, 3]:
 			_parts[side].thorns.append(half.get_node("PortraitThorn%d" % i))
@@ -129,6 +129,12 @@ func _ready() -> void:
 		var sup = get_node("P%d/Super" % side)
 		_super_home[side] = [sup.position.x, sup.size.x, get_node("Level%d" % side).rect_position.x]
 		_lethal[side] = _lethal_label(side)
+		var icon = TextureRect.new()
+		icon.mouse_filter = MOUSE_FILTER_IGNORE
+		icon.visible = false
+		add_child(icon)
+		_icons[side] = icon
+		_numbers[side] = {"super": _number_label(), "burst": _number_label()}
 		_small[side] = SmallCounter.new()
 		_small[side].flip = side == 2
 		add_child(_small[side])
@@ -147,6 +153,29 @@ func _lethal_label(side: int) -> Label:
 	label.rect_position = Vector2(216 if side == 1 else 360, 18)
 	label.visible = false
 	return label
+
+
+# An exact number for the middle of a bar. It hangs off a node that sits on the bar.
+func _number_label() -> Label:
+	var spot = Node2D.new()
+	add_child(spot)
+	var label = Label.new()
+	label.align = Label.ALIGN_CENTER
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	label.add_font_override("font", Art.font(false, 9, 1, Color.black))
+	spot.add_child(label)
+	label.rect_size = Vector2(80, 14)
+	label.rect_position = Vector2(-40, 0)
+	label.visible = false
+	return label
+
+
+func _show_number(label: Label, text: String, at: Vector2) -> void:
+	label.visible = text != ""
+	if label.visible:
+		if label.text != text:
+			label.text = text
+		label.get_parent().position = at
 
 
 # With HUD art set to Strive: black Guilty Gear silhouettes, placed as in Strive: a crest whose ring is the clock, a
@@ -197,6 +226,7 @@ func _set_art(on: bool) -> void:
 		var burst = get_node("P%d/Burst" % side)
 		burst.position = STRIVE_BURST_AT if on else BURST_AT
 		get_node("Popup%d" % side).art = on
+		_small[side].set_art(on)
 		_last_level[side] = -1  # the number has its own art
 	_move_super()
 
@@ -228,9 +258,10 @@ func _set_font(strive: bool) -> void:
 		Art.restyle(get_node("BurstText%d" % side), strive, 1, true)
 		Art.restyle(get_node("HpText%d" % side), strive)
 		Art.restyle(_lethal[side], strive)
+		for key in _numbers[side]:
+			Art.restyle(_numbers[side][key], strive)
 		get_node("P%d/Icons" % side).set_strive(strive)
 		get_node("Popup%d" % side).strive = strive
-		get_node("Combo%d" % side).set_strive(strive)
 		_small[side].set_strive(strive)
 
 
@@ -261,7 +292,8 @@ func show_side(side: int, on: bool) -> void:
 	for part in ["P%d", "Name%d", "HpText%d", "Level%d", "BurstText%d"]:
 		get_node(part % side).visible = on
 	_smudges[side].visible = on
-	_lethal[side].visible = false
+	for part in [_lethal[side], _icons[side], _numbers[side].super, _numbers[side].burst]:
+		part.visible = false
 	if _burst_logos.has(side):
 		_burst_logos[side].visible = false
 		_burst_words[side].visible = false
@@ -285,24 +317,17 @@ func show_state(state: Dictionary, snap: bool, delta: float) -> void:
 	if art != _strive_art:
 		_strive_art = art
 		_set_art(art)
-		for side in [1, 2]:
-			get_node("Combo%d" % side).set_art(art)
 	var top = state.get("super_top", false)
 	if top != _super_top:
 		_super_top = top
 		_move_super()
 	_bottom_away = state.get("bottom_away", 0.0)
 	_place_super(state, snap, delta)
-	var combo_on = state.get("combo_on", true)
 	for side in [1, 2]:
-		get_node("Combo%d" % side).set_words(state.get("combo_words", true))
-	for side in [1, 2]:
-		if not combo_on:
-			get_node("Combo%d" % side).show_combo(0, 0, true)
-		_show_player(side, state[side], state.get("combo_style", 0), state.get("combo_scale", true), combo_on, snap, delta)
+		_show_player(side, state[side], snap, delta)
 
 
-func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool, combo_on: bool, snap: bool, delta: float) -> void:
+func _show_player(side: int, p: Dictionary, snap: bool, delta: float) -> void:
 	var s = _parts[side]
 	# The red section waits at the pre-combo value, then drains once the combo ends.
 	if snap or p.trail >= _trail[side]:
@@ -355,17 +380,23 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	s.BurstText.visible = ready and not _strive_art
 	if _burst_logos.has(side):
 		_burst_logos[side].visible = ready and _strive_art
-		_burst_words[side].visible = _strive_art and _shown[side] and p.burst_enabled and not p.burst_ready
+		_burst_words[side].visible = _strive_art and _shown[side] and p.burst_enabled and not p.burst_ready and p.burst_text == ""
 	var hp_lbl = s.HpText
 	if hp_lbl.text != p.hp_text:
 		hp_lbl.text = p.hp_text
-	var lethal = p.get("lethal", false) and _shown[side]
-	hp_lbl.visible = _shown[side] and not lethal
-	_lethal[side].visible = lethal
-	if lethal:
-		var tone = LETHAL_TONES[int(_pulse_t * 5.0) % 2]
-		if _lethal[side].get_color("font_color") != tone:
-			_lethal[side].add_color_override("font_color", tone)
+	# The Lethal Indicator mod's picture takes the place of the word on the bar.
+	var icon = _icons[side]
+	icon.visible = p.lethal_icon != null and _shown[side]
+	if icon.visible and icon.texture != p.lethal_icon:
+		icon.texture = p.lethal_icon
+		icon.rect_size = icon.texture.get_size()
+		icon.rect_position = Vector2(280 - icon.rect_size.x if side == 1 else 360, 23 - ceil(icon.rect_size.y * 0.5))
+	var on_bar = p.lethal and p.lethal_icon == null and not p.lethal_mod and _shown[side]
+	hp_lbl.visible = _shown[side] and not on_bar and not icon.visible
+	_lethal[side].visible = on_bar
+	var tone = LETHAL_TONES[int(_pulse_t * 5.0) % 2]
+	if on_bar and _lethal[side].get_color("font_color") != tone:
+		_lethal[side].add_color_override("font_color", tone)
 	var name_label = s.Name
 	var up_name = p.name.to_upper()
 	if name_label.text != up_name:
@@ -391,11 +422,13 @@ func _show_player(side: int, p: Dictionary, combo_style: int, combo_scale: bool,
 	if _last_level[side] != lvl_idx:
 		_last_level[side] = lvl_idx
 		s.Level.texture = Art.level_digit(lvl_idx) if _strive_art else LEVEL_TEX[lvl_idx]
-	if combo_on:
-		s.Combo.show_combo(p.combo, p.combo_damage, snap, combo_style, combo_scale, p.get("combo_dmg_text", ""))
 	var super_y = _super_at().y if _super_top else _super_y + _bottom_away
 	s.Super.position.y = super_y
 	s.Level.rect_position.y = super_y - (7 if _super_top else 9)
+	var middle = sup.position.x + sup.size.x * 0.5
+	_show_number(_numbers[side].super, p.super_text if _shown[side] else "", Vector2(middle if side == 1 else 640 - middle, super_y - 1))
+	middle = s.Burst.position.x + s.Burst.size.x * 0.5
+	_show_number(_numbers[side].burst, p.burst_text if _shown[side] and p.burst_enabled else "", Vector2(middle if side == 1 else 640 - middle, s.Burst.position.y))
 
 
 func _super_at() -> Vector2:
@@ -412,38 +445,6 @@ func _move_super() -> void:
 		var level = get_node("Level%d" % side)
 		var x = _super_at().x + SUPER_TOP_WIDTH - 9
 		level.rect_position.x = home[2] if not _super_top else (x if side == 1 else 640 - x - level.rect_size.x)
-
-
-# F1 hides the whole HUD. For recording, a replay can keep just the combo counter: a second
-# pair of counters outside the hidden part. `layer` is null when they should not show.
-func show_loose_combo(state: Dictionary, layer, snap: bool) -> void:
-	if layer == null:
-		if is_instance_valid(_loose) and _loose.visible:
-			_loose.visible = false
-			for counter in _loose.get_children():
-				counter.show_combo(0, 0, true)
-		return
-	if not is_instance_valid(_loose):
-		_loose_look = null
-		_loose = Control.new()
-		_loose.name = "GearLooseCombo"
-		_loose.mouse_filter = MOUSE_FILTER_IGNORE
-		for side in [1, 2]:
-			var counter = COMBO.instance()
-			counter.flip = get_node("Combo%d" % side).flip
-			_loose.add_child(counter)
-		layer.add_child(_loose)
-	_loose.visible = true
-	_loose.rect_position = rect_position
-	for side in [1, 2]:
-		var counter = _loose.get_child(side - 1)
-		var p = state[side]
-		if _loose_look != [_strive, _strive_art]:
-			counter.set_strive(bool(_strive))
-			counter.set_art(bool(_strive_art))
-		counter.set_words(state.get("combo_words", true))
-		counter.show_combo(p.combo, p.combo_damage, snap, state.combo_style, state.combo_scale, p.combo_dmg_text)
-	_loose_look = [_strive, _strive_art]
 
 
 # Super holds still above the spot where the action buttons appear, even while a turn
@@ -467,12 +468,12 @@ func new_match() -> void:
 
 # kind: "super", "burst", "parry", "punish", "reversal", "whiff" or "cancel"
 func popup(side: int, kind: String, text: String = "", tag: String = "", style := 0) -> void:
-	get_node("Popup%d" % side).show_kind(kind, max(clear_y, _small[side].bottom_y()), text, tag, style)
+	get_node("Popup%d" % side).show_kind(kind, max(max(clear_y, notes_y[side]), _small[side].bottom_y()), text, tag, style)
 
 
 func small_counter(side: int, strength: float) -> void:
 	get_node("Popup%d" % side).clear()
-	_small[side].drop = max(0.0, clear_y - SMALL_CLEAR)
+	_small[side].drop = max(0.0, max(clear_y, notes_y[side]) - SMALL_CLEAR)
 	_small[side].play(strength)
 
 

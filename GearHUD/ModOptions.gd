@@ -3,6 +3,7 @@ extends "res://SoupModOptions/ModOptions.gd"
 
 const Art = preload("res://GearHUD/Art.gd")
 const OwnBars = preload("res://GearHUD/OwnBars.gd")
+const Section = preload("res://GearHUD/Section.gd")
 const LookPreset = preload("res://GearHUD/LookPreset.gd")
 
 
@@ -15,7 +16,8 @@ func _ready():
 		page.add_child(preset)
 		preset.setup(page)
 
-	page.add_label("hdr_screens", "--- Screens & Compatibility ---")
+	page.add_string_single(Section.KEY, "").visible = false  # filled in by the headings
+	Section.new().setup(page, "hdr_screens", "Screens & Compatibility")
 	page.add_bool("character_select", "Character select screen", true)
 	var cs_style = page.add_dropdown_menu("character_select_style", "Character select style", 0)
 	cs_style.add_item("Strive")
@@ -30,12 +32,12 @@ func _ready():
 	page.connect("menu_opened", picker, "fill")
 
 	if Art.available():
-		page.add_label("hdr_look", "--- Look ---")
+		Section.new().setup(page, "hdr_look", "Look")
 		var text_font = page.add_dropdown_menu("text_font", "Text font", 0)
 		text_font.add_item("Game font")
 		text_font.add_item("Guilty Gear Strive")
 		var hud_art = page.add_dropdown_menu("hud_art", "HUD art", 0)
-		hud_art.add_item("Game look")
+		hud_art.add_item("GG Hustle")
 		hud_art.add_item("Guilty Gear Strive")
 		var voice = page.add_dropdown_menu("voice", "Announcer voice", 0)
 		voice.add_item("With Strive HUD art")
@@ -43,7 +45,7 @@ func _ready():
 		voice.add_item("Replays only")
 		voice.add_item("Off")
 
-	page.add_label("hdr_moments", "--- Match Callouts ---")
+	Section.new().setup(page, "hdr_moments", "Match Callouts")
 	page.add_bool("round_start", "Round start (Versus / DUEL 1)", true)
 	var replay_intro = page.add_dropdown_menu("replay_intro", "Replay intro", 0)
 	replay_intro.add_item("Full")
@@ -69,7 +71,7 @@ func _ready():
 	page.add_bool("cancel", "FREE CANCEL", true)
 	page.add_bool("whiff", "WHIFF", true)
 
-	page.add_label("hdr_hud", "--- HUD & Controls ---")
+	Section.new().setup(page, "hdr_hud", "HUD & Controls")
 	var super_position = page.add_dropdown_menu("super_position", "Super meter position", 0)
 	super_position.add_item("Bottom of screen")
 	super_position.add_item("Under health bar")

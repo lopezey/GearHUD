@@ -300,11 +300,12 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 				skin._banner_wordmark(wms[i][0], nx, 294)
 			else:
 				skin._text(showns[i].to_upper(), nx, 292 if skin.strive else 294, 144, Color.white, true, true)
-		if skin._other and skin.css._hints[i + 1].visible:
+		if skin.hint(i):
 			var hx = 14 if left else 514
-			skin._bar(hx, 256, 112, 16, 6 * d, col)
-			skin._bar(hx + 2, 258, 108, 14, 5 * d, INK)
-			skin._text("CLICK TO CHANGE", hx + 56 + 3 * d, 265, 104, Color.white, false, true)
+			var hy = 256 if style == 1 else 248  # clear of the PLAYER label
+			skin._bar(hx, hy, 112, 16, 6 * d, col)
+			skin._bar(hx + 2, hy + 2, 108, 14, 5 * d, INK)
+			skin._text("CLICK TO CHANGE", hx + 56 + 3 * d, hy + 9, 104, Color.white, false, true)
 		var bx = 14 if left else 542
 		skin._button(skin._sides[i][0].style_menu_button, bx, 314, 58, "STYLES")
 		skin._button(skin._sides[i][0].random_menu_button, bx + 62, 314, 18, "?")

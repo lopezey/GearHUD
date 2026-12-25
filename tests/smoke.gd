@@ -6,7 +6,7 @@ func c(t):
 		var fills_right = (bar.global_transform.x.x > 0) == bar.from_left
 		assert(fills_right == (side == 1))
 	print("CHK ", t, " | hud=", h.is_visible_in_tree(), " hp2=%.3f red=%.3f" % [h.get_node("P2/Health")._value, h.get_node("P2/Health")._lost],
-		" combo=", h.get_node("Combo1").visible, " counter=", game.get_child(0).visible, " popup=", h.get_node("Popup1")._kind if h.get_node("Popup1").visible else "-",
+		" combo=", game.get_node("GearCombo").get_child(0).visible, " counter=", game.get_child(0).visible, " popup=", h.get_node("Popup1")._kind if h.get_node("Popup1").visible else "-",
 		" super_y=", h.get_node("P1/Super").position.y)
 func run():
 	yield(boot("Ninja", "Cowboy", {"char_distance": 20, "starting_meter": "2.0"}), "completed"); c("start: all false")

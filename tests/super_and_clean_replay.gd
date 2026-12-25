@@ -38,13 +38,12 @@ func run():
 	game.p1.visible_combo_count = 7
 	yield(key(KEY_F1), "completed")
 	yield(sec(0.3), "timeout")
-	var layer = main.get_node("%HudLayer")
-	print("CHK hidden ", get_node("/root/Global").ui_hidden, " in a live match shows=", layer.has_node("GearLooseCombo"))
-	good = good and get_node("/root/Global").ui_hidden and not layer.has_node("GearLooseCombo")
+	print("CHK hidden ", get_node("/root/Global").ui_hidden, " in a live match shows=", main.game.get_node("GearCombo").visible)
+	good = good and get_node("/root/Global").ui_hidden and not main.game.get_node("GearCombo").visible
 	hold = true
 	yield(sec(0.6), "timeout")
 	print("CHK state playback ", rm.playback, " combo ", game.p1.visible_combo_count, " same game ", game == main.game)
-	var loose = layer.get_node_or_null("GearLooseCombo")
+	var loose = main.game.get_node_or_null("GearCombo")
 	good = good and loose != null and loose.is_visible_in_tree() and loose.get_child(0).visible and not hud.is_visible_in_tree()
 	print("CHK in a replay shows=", loose != null and loose.get_child(0).visible)
 	yield(shot("clean_replay"), "completed")
@@ -52,6 +51,6 @@ func run():
 	rm.playback = false
 	yield(key(KEY_F1), "completed")
 	yield(sec(0.3), "timeout")
-	good = good and loose != null and not loose.visible and hud.is_visible_in_tree()
+	good = good and loose != null and loose.visible and hud.is_visible_in_tree()
 	print("CHK position and clean replay ", "PASS" if good else "FAIL")
 	get_tree().quit(0 if good else 1)

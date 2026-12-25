@@ -3,7 +3,7 @@ extends Node
 # turn something on or off are left alone, and any setting can still be changed after.
 
 const KEY = "look_preset"
-const NAMES = ["Custom", "Game look", "Guilty Gear Strive"]
+const NAMES = ["Custom", "GG Hustle", "Guilty Gear Strive"]
 const SETS = [
 	{},
 	{"text_font": 0, "hud_art": 0, "voice": 0, "combo_style": 0, "super_position": 2},

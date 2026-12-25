@@ -13,6 +13,7 @@ const RoundStart = preload("res://GearHUD/RoundStart.gd")
 const MenuSkin = preload("res://GearHUD/hud/MenuSkin.gd")
 const HUD = preload("res://GearHUD/hud/Hud.tscn")
 const OwnBars = preload("res://GearHUD/OwnBars.gd")
+const ComboStage = preload("res://GearHUD/hud/ComboStage.gd")
 
 # Vanilla pieces this HUD replaces, per player (%d). Faded instead of hidden, because
 # the game keeps updating them and reads their visibility.
@@ -26,7 +27,8 @@ const CALLS = ["%%P%dComboCounter", "%%P%dCounterLabel"]
 const CANCEL_TEXT = {1: "HudLayer/HudLayer/FeintDisplay/Label", 2: "HudLayer/HudLayer/FeintDisplay/Label2"}
 # What a health bar looks like when no fighter has touched it.
 const PLAIN_FRAME = {1: preload("res://ui/healthbar2.png"), 2: preload("res://ui/healthbar_p2_2.png")}
-const PLAIN_PARTS = ["HealthBarTrail", "GhostHealthBar", "HpCount"]
+const PLAIN_PARTS = ["HealthBarTrail", "GhostHealthBar", "HpCount",
+	"HealthAmount", "LethalIndicator", "P1HH", "P2HH"]  # what other mods add to every match
 # Vanilla labels that stay, moved out from under the new pieces.
 const MOVED = {
 	"%AdvantageLabel": Vector2(0, -7), "%BlockAdvantageLabel": Vector2(0, -7),
@@ -41,6 +43,9 @@ const MOVED_FOR_COMBO = {
 # this HUD, so it moves in from where the pop-ups land.
 const EXTRAS = "%ActivePlayerInfoContainer"
 const EXTRAS_INSET = 104.0
+# Ranked Utilities and Quality Of Life write each player's sadness under the portrait, where
+# this HUD's ring would cut into it.
+const SADNESS = {"P%dSadness": 3.0, "P%dSDNSS": 3.0}
 # The DI wheel and per-fighter toggles hang into the slot the super bars use.
 const WHEELS = "TopRow/Panel/TopRowDataContainer"
 const WHEEL_LIFT = Vector2(0, -9)
@@ -59,6 +64,7 @@ var clear_y = 0.0
 var main = null
 
 var _hud = null
+var _combo = null
 var _hud_font = null
 var _hud_layer = null
 var _fades = {}
@@ -97,6 +103,7 @@ func start(new_main) -> void:
 	_opt_page = null
 	_nodes = {
 		"hp1": main.get_node("%P1HealthBar"),
+		"hp2": main.get_node("%P2HealthBar"),
 		"opt_bar": main.get_node("%OptionsBarContainer"),
 		"adv": main.get_node("%AdvantageLabel"),
 		"badv": main.get_node("%BlockAdvantageLabel"),
@@ -194,6 +201,10 @@ func _apply_calls(on: bool) -> void:
 
 func _apply_bars(on: bool) -> void:
 	_hud.set_bars(on)
+	_lower_sadness(on)
+	if not on:
+		for side in [1, 2]:
+			_tidy_notes(side, false)
 	_fade("%Timer", "modulate", on)
 	var sign_ = 1 if on else -1
 	for path in MOVED:
@@ -336,7 +347,8 @@ func _process(delta: float) -> void:
 	if main != null:
 		_fade("%WinLabel", "modulate", active() and _ko_enabled())
 	if not ready:
-		_hud.show_loose_combo({}, null, true)
+		if is_instance_valid(_combo):
+			_combo.visible = false
 		_reset_turn_ui()
 		if _game != null and game == null:
 			for side in [1, 2]:
@@ -364,11 +376,13 @@ func _process(delta: float) -> void:
 	if restore != _restore_fighter_hud or _hud_check <= 0:
 		_restore_fighter_hud = restore
 		_hud_check = 20
+		_lower_sadness(bars_on())
 		for side in [1, 2]:
 			var custom = (restore and _has_own_hud(side)) or OwnBars.has(_option(OwnBars.KEY, ""), _character_name(game, side, ""))
 			if new_match or custom != _custom[side]:
 				_custom[side] = custom
 				_show_side(side)
+			_tidy_notes(side, bars_on() and not custom)
 	else:
 		_hud_check -= 1
 	for side in [1, 2]:
@@ -387,15 +401,31 @@ func _process(delta: float) -> void:
 	# 0 always, 1 also in a replay with the HUD hidden, 2 in replays only, hidden HUD or not
 	var combo_show = int(_option("combo_show", 0))
 	var allow_scale = cs_mode == 0 or (cs_mode == 1 and _replays.playback)
-	var state = {"ticks": min(game.get_ticks_left(), game.time), "combo_style": _combo_style(), "combo_scale": allow_scale, "combo_words": bool(_option("combo_words", true)), "combo_on": combo_show != 2 or _replays.playback, "strive_font": _strive_font(), "strive_art": _strive_art(), "super_top": _super_top, "bottom_away": round(bottom_away), 1: _read(game, 1), 2: _read(game, 2)}
+	var exact = _exact()
+	var state = {"ticks": min(game.get_ticks_left(), game.time), "combo_style": _combo_style(), "combo_scale": allow_scale, "combo_words": bool(_option("combo_words", true)), "strive_font": _strive_font(), "strive_art": _strive_art(), "super_top": _super_top, "bottom_away": round(bottom_away), 1: _read(game, 1, exact), 2: _read(game, 2, exact)}
 	# Watching a replay, or the match is over: no action buttons to sit on.
 	var no_buttons = state[1].panel_top < 0 and state[2].panel_top < 0
 	state.watching = no_buttons and ((_replays.playback and not _replays.resimulating) or game.game_finished)
 	state.floor_y = min(340.0, _nodes["opt_bar"].rect_global_position.y - 2)
 	_hud.show_state(state, _needs_snap, delta)
-	_hud.show_loose_combo(state, _hud_layer if _global.ui_hidden and _replays.playback and combo_show > 0 else null, _needs_snap)
+	_update_combo(game, state, combo_show)
 	_update_turn_ui()
 	_needs_snap = false
+
+
+# The counters live in the match. A new match, an undo or a replay brings a new pair. With the
+# HUD hidden (F1), a replay can still show them.
+func _update_combo(game, state: Dictionary, combo_show: int) -> void:
+	if not is_instance_valid(_combo) or _combo.get_parent() != game:
+		_combo = ComboStage.new()
+		_combo.popups = [_hud.get_node("Popup1"), _hud.get_node("Popup2")]
+		game.add_child(_combo)
+		_needs_snap = true
+	var on = combo_show > 0 and _replays.playback if _global.ui_hidden else combo_show != 2 or _replays.playback
+	_combo.set_shown(on)
+	_combo.offset = _hud.rect_position
+	_combo.modulate.a = _hud.modulate.a
+	_combo.show_state(state, [_strive_font(), _strive_art()], on, _needs_snap)
 
 
 # 0 bottom, 1 under the health bar, 2 wherever the base game has its own meter: under the
@@ -406,6 +436,58 @@ func _super_on_top() -> bool:
 		return place == 1
 	var bar = main.get_node_or_null("%ActivePlayer")
 	return bar != null and bar.visible
+
+
+func _lower_sadness(on: bool) -> void:
+	for side in [1, 2]:
+		for part in SADNESS:
+			var label = _nodes["p%d" % side].get_node_or_null(part % side)
+			if label != null and label.has_meta("gear_lowered") != on:
+				if on:
+					# Ranked Utilities writes over Quality Of Life's when both are there.
+					var by = SADNESS[part]
+					if part == "P%dSadness" and _nodes["p%d" % side].has_node("P%dSDNSS" % side):
+						by += 14
+					_shift(label, Vector2(0, by))
+					label.set_meta("gear_lowered", by)
+				else:
+					_shift(label, Vector2(0, -label.get_meta("gear_lowered")))
+					label.remove_meta("gear_lowered")
+
+
+# Pop-ups keep clear of the sadness, and this health bar draws Quality Of Life's sections itself:
+# that mod's are one picture made for the game's own bars, and cut across the text and the burst.
+func _tidy_notes(side: int, on: bool) -> void:
+	var foot = 0.0
+	for part in SADNESS:
+		var label = _nodes["p%d" % side].get_node_or_null(part % side)
+		if on and label != null and label.visible:
+			foot = max(foot, label.rect_global_position.y + label.rect_size.y - _hud.rect_position.y)
+	_hud.notes_y[side] = foot
+	# That mod counts its two pictures from the other side.
+	var lines = main.get_node_or_null("HudLayer/HudLayer/HPD/P%dLNS" % (3 - side))
+	if lines != null:
+		lines.modulate.a = 0.0 if on else 1.0
+	_hud.get_node("P%d/Health" % side).set_sections(6 if on and lines != null and lines.is_visible_in_tree() else 0)
+
+
+# Which exact numbers to write on the bars: health, super, burst. It goes by what Quality Of
+# Life and Ranked Utilities are set to show, since this HUD covers theirs.
+func _exact() -> Array:
+	var qol = _page_values("QOL")
+	var ranked = _page_values("RankedUtilities")
+	var by_qol = bool(qol.get("mod_on", false))
+	var by_ranked = bool(ranked.get("on", false))
+	var plain = (by_qol and bool(qol.get("hp_accurate", false))) or (by_ranked and bool(ranked.get("accurate", false)))
+	return [by_ranked or (by_qol and bool(qol.get("hp_display", true))), by_qol and bool(qol.get("super_label", true)),
+		by_qol and bool(qol.get("burst_label", true)), 1 if plain else 10]
+
+
+# Another mod's page in Mod Options, empty without the mod.
+func _page_values(key: String) -> Dictionary:
+	if not is_instance_valid(_mod_options) or _mod_options.menu == null or not _mod_options.menu.menus.has(key):
+		return {}
+	return _mod_options.menu.menus[key].current_values
 
 
 func _restore_portrait(side):
@@ -437,9 +519,33 @@ func _sync_portrait(side: int) -> void:
 		copy.texture = original.texture
 	if copy.material != original.material:
 		copy.material = original.material
+	# The sadness labels hang off the portrait, so they went with it.
+	for part in SADNESS:
+		var key = part % side
+		var label = original.get_node_or_null(key)
+		var twin = copy.get_node_or_null(key)
+		if label == null:
+			if twin != null:
+				twin.visible = false
+			continue
+		if twin == null:
+			twin = Label.new()
+			twin.name = key
+			twin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			twin.align = label.align
+			twin.add_font_override("font", label.get_font("font"))
+			copy.add_child(twin)
+		twin.visible = label.visible
+		if twin.text != label.text:
+			twin.text = label.text
+		twin.rect_size = label.rect_size
+		twin.rect_global_position = label.rect_global_position
+		var tint = original.modulate
+		tint.a = 1.0
+		twin.modulate = label.modulate * tint
 
 
-func _read(game, side: int) -> Dictionary:
+func _read(game, side: int, exact: Array) -> Dictionary:
 	var f = game.get_player(side)
 	var full = float(max(1, _get(f, "MAX_HEALTH", 1)))
 	var hp = max(f.get_visual_hp(), 0) / full
@@ -452,6 +558,11 @@ func _read(game, side: int) -> Dictionary:
 		var last = _nodes["lm_tex%d" % side]
 		if last != null and bars_on():
 			last.rect_global_position.y = LAST_MOVE_Y
+	var burst_full = int(_get(f, "MAX_BURST_METER", 1))
+	var super_full = int(_get(f, "MAX_SUPER_METER", 1))
+	var burst_ready = _get(f, "bursts_available", 0) > 0
+	# The Lethal Indicator mod blinks its own picture on the bar this HUD covers.
+	var blinker = _nodes["hp%d" % side].get_node_or_null("P%dLethalIndicator" % side)
 	var predicted = -1.0
 	var lethal = false
 	if is_instance_valid(game.ghost_game) and is_instance_valid(game.ghost_game.get_player(side)):
@@ -467,17 +578,21 @@ func _read(game, side: int) -> Dictionary:
 		"trail": max(hp, _get(f, "trail_hp", 0) / full),
 		"predicted": predicted,
 		"lethal": lethal,
+		"lethal_mod": blinker != null,
+		"lethal_icon": blinker.texture if blinker != null and blinker.visible else null,
 		"armor": 1 if f.has_armor() else (2 if f.has_projectile_armor() else 0),
-		"hp_text": "%d / %d" % [f.hp * 10, full * 10] if _global.show_health_count else "",
-		"burst": _get(f, "burst_meter", 0) / float(max(1, _get(f, "MAX_BURST_METER", 1))),
-		"burst_ready": _get(f, "bursts_available", 0) > 0,
+		"hp_text": "%d / %d" % [max(f.hp, 0) * exact[3], full * exact[3]] if exact[0] or _global.show_health_count else "",
+		"super_text": "%d / %d" % [_get(f, "super_meter", 0), super_full] if exact[1] else "",
+		"burst_text": "%d / %d" % [_get(f, "burst_meter", 0), burst_full] if exact[2] and not burst_ready else "",
+		"burst": _get(f, "burst_meter", 0) / float(max(1, burst_full)),
+		"burst_ready": burst_ready,
 		"burst_enabled": _get(f, "burst_enabled", true),
 		"cancels": int(_get(f, "feints", 0)),
 		"cancels_max": int(_get(f, "num_feints", 0)),
 		"air": int(_get(f, "air_movements_left", 0)),
 		"air_max": int(_get(f, "num_air_movements", 0)),
 		"air_bar": _get(f, "air_option_bar", 0) / float(max(1, _get(f, "air_option_bar_max", 1))) if _get(f, "use_air_option_bar", false) else -1.0,
-		"super": _get(f, "super_meter", 0) / float(max(1, _get(f, "MAX_SUPER_METER", 1))),
+		"super": _get(f, "super_meter", 0) / float(max(1, super_full)),
 		"level": int(_get(f, "supers_available", 0)),
 		"combo": int(_get(f, "visible_combo_count", 0)),
 		"combo_damage": int(_get(f, "combo_damage", 0)) * 10,
@@ -659,6 +774,7 @@ func _update_turn_ui() -> void:
 	# UILayer updates modulate every frame for BUSY, NEUTRAL and combo text.
 	_fade("%NeutralLabel", "self_modulate", is_instance_valid(_intro))
 	_info.set_strive(_strive_font())
+	_info.set_art(_strive_art())
 	var banner = bool(_option("advantage", true))
 	_info.show_advantage(_advantage("%AdvantageLabel",banner), _advantage("%BlockAdvantageLabel",banner), _hud._super_y)
 	_info.set_drop(MOVE_DROP if _super_top else 0)
