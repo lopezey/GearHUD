@@ -1,12 +1,14 @@
 extends Node
-# Spots the moments worth shouting about: counter hits, parries, whiffs and free
-# cancels. Only ever reads from the match.
+# Spots the moments worth shouting about: counter hits, punishes, reversals, parries,
+# whiffs and free cancels. Only ever reads from the match.
 
 const Art = preload("res://GearHUD/Art.gd")
 const Moment = preload("res://GearHUD/CounterMoment.tscn")
 const KoMoment = preload("res://GearHUD/KoMoment.gd")
 const CounterZoom = preload("res://GearHUD/CounterZoom.gd")
 const BIG_DAMAGE = 100  # a counter hit this strong fills the screen, and so does any super
+const DOWN = ["Knockdown", "HardKnockdown", "Getup", "WallSlam"]  # not hurt states, but not free yet
+const ATTACKS = [1, 2, 3]  # the game's Attack, Special and Super move types
 const REPLAY_REST = 2000  # ms between counters that get the whole show in a replay
 
 var adapter = null
@@ -155,9 +157,9 @@ func _show_counter(side: int, f, state) -> void:
 	if big and (not repeat or int(_option("counter_size", 0)) == 1):
 		adapter.clear_small_counter(side)
 		_counter.strive = _strive_font()
-		_counter.play(side, flash)
+		_counter.play(flash)
 		if not repeat and _option("counter_zoom", true) and _in_replay():
-			_zoom.play(_game)
+			_zoom.play(_game, adapter._local_replay(_game))
 	else:
 		adapter.small_counter(side, flash)
 	if not repeat:
@@ -280,12 +282,21 @@ func _watch(side: int, f) -> void:
 		"state_tick": state.current_tick,
 		"swinging": false,
 		"touched": _touched(f, state),
+		"hurt": _is_hurt(f),
+		"recovering": _is_recovering(f, state),
 	}
+	now["shaken"] = now.hurt or state.name in DOWN
 	if _old.has(side):
 		var old = _old[side]
 		var whiffed = _whiffed(f, old, now)
+		# Landing out of a hit is still part of it.
+		now.shaken = now.shaken or (state.name == "Landing" and old.shaken)
 		if _can_show():
-			if now.countered and not old.countered and _option("counter", true):
+			var hit_counter = now.countered and not old.countered
+			if now.hurt and old.recovering and _option("punish", true) and not (hit_counter and _option("counter", true) and _is_big(f, state)):
+				adapter.clear_small_counter(3 - side)
+				adapter.popup(3 - side, "punish")
+			elif hit_counter and _option("counter", true):
 				_show_counter(3 - side, f, state)
 			if now.bursts < old.bursts:
 				if _option("burst", true):
@@ -293,6 +304,9 @@ func _watch(side: int, f) -> void:
 			elif now.feints < old.feints or (now.feinting and not old.feinting):
 				if _option("cancel", true):
 					adapter.popup(side, "cancel")
+			elif old.shaken and not now.shaken and _is_attack(state):
+				if _option("reversal", true):
+					adapter.popup(side, "reversal")
 			elif whiffed:
 				if _option("whiff", true):
 					adapter.popup(side, "whiff")
@@ -310,6 +324,22 @@ func _whiffed(f, old: Dictionary, now: Dictionary) -> bool:
 			now.swinging = true
 			return false
 	return old.swinging and not old.touched and not now.touched and not _is_hurt(f)
+
+
+# Every hitbox of the move is over, but its owner cannot act yet. The game calls most hits
+# on that a counter too. PUNISH! takes the place of the small COUNTER!, never the big one.
+func _is_recovering(f, state) -> bool:
+	var hitboxes = _get(state, "all_hitbox_nodes", [])
+	if hitboxes.empty() or _get(f, "state_interruptable", false) or _has_live_hitbox(state):
+		return false
+	for hitbox in hitboxes:
+		if _get(hitbox, "start_tick", 0) >= state.current_tick:
+			return false
+	return true
+
+
+func _is_attack(state) -> bool:
+	return int(_get(state, "type", 0)) in ATTACKS and state.name != "Burst"
 
 
 func _has_live_hitbox(state) -> bool:

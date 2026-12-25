@@ -54,7 +54,7 @@ func _ready():
 	counter_size.add_item("By how hard it hits")
 	counter_size.add_item("Always big")
 	counter_size.add_item("Always small")
-	page.add_bool("counter_zoom", "Zoom in on big counters (replays only)", true)
+	page.add_bool("counter_zoom", "Zoom and freeze on big counters (replays only)", true)
 	var flash = page.add_number_slider("counter_flash", "COUNTER! flash brightness (%)", 100, {"min_value": 0, "max_value": 100})
 	flash.slider.scrollable = false  # the wheel scrolls the page, even over the slider
 	page.add_bool("ko", "KO (SLASH!)", true)
@@ -64,6 +64,8 @@ func _ready():
 	page.add_bool("super", "SUPER", true)
 	page.add_bool("burst", "BURST!", true)
 	page.add_bool("parry", "PARRY", true)
+	page.add_bool("punish", "PUNISH", true)
+	page.add_bool("reversal", "REVERSAL", true)
 	page.add_bool("cancel", "FREE CANCEL", true)
 	page.add_bool("whiff", "WHIFF", true)
 
