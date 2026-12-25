@@ -157,9 +157,9 @@ func _show_counter(side: int, f, state) -> void:
 	if big and (not repeat or int(_option("counter_size", 0)) == 1):
 		adapter.clear_small_counter(side)
 		_counter.strive = _strive_font()
-		_counter.play(side, flash)
+		_counter.play(flash)
 		if not repeat and _option("counter_zoom", true) and _in_replay():
-			_zoom.play(_game)
+			_zoom.play(_game, adapter._local_replay(_game))
 	else:
 		adapter.small_counter(side, flash)
 	if not repeat:

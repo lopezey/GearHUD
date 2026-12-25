@@ -42,7 +42,7 @@ Available on **[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetai
 Everything can be toggled or customized live under **Mod Options → Gear HUD**:
 
 - **Screens & Compatibility:** Character select screen, Character select style (`Strive` / `GGXX Wheel` / `Xrd Rev 2`), Restore all custom fighter health bars, Characters that keep their own bar.
-- **New in 1.3:** Look preset *(Workshop version)*, Announcer voice *(Workshop version)*: `With Strive HUD art` / `Always` / `Replays only` / `Off`, COUNTER! size (`By how hard it hits` / `Always big` / `Always small`), Replay intro (`Full` / `Short (no wait)` / `Off`), Zoom in on big counters (replays only), Keep callouts with other HUD styles.
+- **New in 1.3:** Look preset *(Workshop version)*, Announcer voice *(Workshop version)*: `With Strive HUD art` / `Always` / `Replays only` / `Off`, COUNTER! size (`By how hard it hits` / `Always big` / `Always small`), Replay intro (`Full` / `Short (no wait)` / `Off`), Zoom and freeze on big counters (replays only), Keep callouts with other HUD styles.
 - **Added in 1.2:** Super meter position (`Bottom of screen` / `Under health bar` / `Same as the base game`, which is under the health bar in a match and at the bottom in replays), LETHAL! warning on predicted kills, Show combo counter (`Always` / `Always + replays with HUD off` / `Replays only, even with HUD off`), search box for the character list.
 - **Text font** *(Workshop version)*: `Game font` (default) or `Guilty Gear Strive` for Gear HUD's text. The game's own menus and buttons keep the game font.
 - **HUD art** *(Workshop version)*: `Game look` (default) or `Guilty Gear Strive` for the gears, wings, clock crest, KO and round-start words and combo numbers.

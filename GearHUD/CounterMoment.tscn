@@ -1,28 +1,6 @@
-[gd_scene load_steps=7 format=2]
+[gd_scene load_steps=2 format=2]
 
 [ext_resource path="res://GearHUD/CounterMoment.gd" type="Script" id=1]
-[ext_resource path="res://ui/PixeloidSans-Bold.ttf" type="DynamicFontData" id=2]
-[ext_resource path="res://GearHUD/cut.gdshader" type="Shader" id=3]
-
-[sub_resource type="DynamicFont" id=1]
-size = 108
-outline_size = 2
-outline_color = Color( 0.03, 0.03, 0.04, 1 )
-font_data = ExtResource( 2 )
-
-[sub_resource type="ShaderMaterial" id=2]
-shader = ExtResource( 3 )
-shader_param/side = -1.0
-shader_param/start = 112.0
-shader_param/slope = 0.18
-shader_param/gap = 0.0
-
-[sub_resource type="ShaderMaterial" id=3]
-shader = ExtResource( 3 )
-shader_param/side = 1.0
-shader_param/start = 112.0
-shader_param/slope = 0.18
-shader_param/gap = 0.0
 
 [node name="CounterMoment" type="Node2D"]
 z_index = -5
@@ -32,33 +10,5 @@ script = ExtResource( 1 )
 position = Vector2( 320, 205 )
 
 [node name="Upper" type="Label" parent="Word"]
-material = SubResource( 2 )
-margin_left = -316.0
-margin_top = -145.0
-margin_right = 324.0
-margin_bottom = -10.0
-rect_scale = Vector2( 1, 1.35 )
 mouse_filter = 2
-custom_colors/font_color = Color( 0.957, 0.945, 0.91, 1 )
-custom_fonts/font = SubResource( 1 )
 text = "COUNTER!"
-align = 1
-__meta__ = {
-"rest": Vector2( -316, -145 )
-}
-
-[node name="Lower" type="Label" parent="Word"]
-material = SubResource( 3 )
-margin_left = -316.0
-margin_top = -145.0
-margin_right = 324.0
-margin_bottom = -10.0
-rect_scale = Vector2( 1, 1.35 )
-mouse_filter = 2
-custom_colors/font_color = Color( 0.957, 0.945, 0.91, 1 )
-custom_fonts/font = SubResource( 1 )
-text = "COUNTER!"
-align = 1
-__meta__ = {
-"rest": Vector2( -316, -145 )
-}
