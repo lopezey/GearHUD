@@ -465,7 +465,7 @@ func new_match() -> void:
 		get_node("Popup%d" % side).clear()
 
 
-# kind: "super", "burst", "parry", "whiff" or "cancel"
+# kind: "super", "burst", "parry", "punish", "reversal", "whiff" or "cancel"
 func popup(side: int, kind: String, text: String = "", tag: String = "", style := 0) -> void:
 	get_node("Popup%d" % side).show_kind(kind, max(clear_y, _small[side].bottom_y()), text, tag, style)
 

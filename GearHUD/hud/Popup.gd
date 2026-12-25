@@ -5,6 +5,8 @@ const KINDS = {
 	"super": ["SUPER!", 1.4, Color("d8388a"), Color("ff8fd0")],
 	"burst": ["BURST!", 1.2, Color("d99b00"), Color("1d8df5")],
 	"parry": ["PARRY!", 1.2, Color("1d8df5"), Color("9fe0ff")],
+	"punish": ["PUNISH!", 1.1, Color("c2481c"), Color("ffa65c")],
+	"reversal": ["REVERSAL!", 1.1, Color("6a3fc4"), Color("c3a6ff")],
 	"cancel": ["FREE CANCEL", 1.0, Color("6f8c17"), Color("cfe650")],
 	"whiff": ["WHIFF", 1.0, Color("39434d"), Color("6b7a86")]
 }
@@ -27,14 +29,14 @@ func _ready() -> void:
 
 
 func show_kind(kind: String, below := 0.0, text_override: String = "", tag: String = "", style := 0) -> void:
-	if visible and kind in ["whiff", "cancel"] and _kind in ["super", "burst", "parry"]:
+	if visible and kind in ["whiff", "cancel", "punish", "reversal"] and _kind in ["super", "burst", "parry"]:
 		return
 	clear()
 	_kind = kind
 	var info = KINDS[kind]
 	var compact = style == 1
 	var title = info[0] if text_override.empty() else text_override
-	var big = not compact and kind in ["super", "burst", "parry"]
+	var big = not compact and kind in ["super", "burst", "parry", "punish", "reversal"]
 	var font = small_font if big and small_font.get_string_size(title).x <= MAX_WIDTH else tag_font
 	var ink = Color("ffd657") if not compact else Color("f4f1e8")
 	# `below` is the foot of a side COUNTER that is still up.

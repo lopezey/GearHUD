@@ -64,6 +64,8 @@ func _ready():
 	page.add_bool("super", "SUPER", true)
 	page.add_bool("burst", "BURST!", true)
 	page.add_bool("parry", "PARRY", true)
+	page.add_bool("punish", "PUNISH", true)
+	page.add_bool("reversal", "REVERSAL", true)
 	page.add_bool("cancel", "FREE CANCEL", true)
 	page.add_bool("whiff", "WHIFF", true)
 

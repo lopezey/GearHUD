@@ -11,7 +11,7 @@ func run():
 		for f in [game.p1, game.p2]:
 			f.visible_combo_count = hits
 			f.combo_damage = hits * 40
-		for kind in ["counter", "super", "burst", "parry", "whiff", "cancel"]:
+		for kind in ["counter", "super", "burst", "parry", "punish", "reversal", "whiff", "cancel"]:
 			yield(sec(0.02), "timeout")
 			for side in [1, 2]:
 				hud.clear_small_counter(side)
