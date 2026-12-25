@@ -8,9 +8,7 @@ func _process(_delta):
 	get_node("/root/ReplayManager").playback = hold  # a live match keeps switching it off
 
 func _visible():
-	var hud = main.get_node("HudLayer/HudLayer/GearHud/Combo1")
-	var loose = main.get_node("%HudLayer").get_node_or_null("GearLooseCombo")
-	return int(hud.is_visible_in_tree()) + int(loose != null and loose.is_visible_in_tree() and loose.get_child(0).visible)
+	return int(main.game.get_node("GearCombo").get_child(0).is_visible_in_tree())
 
 func run():
 	yield(boot(), "completed")

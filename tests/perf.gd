@@ -54,6 +54,19 @@ func run():
 		ko.play(k[0], k[1], k[2])
 		yield(_time("ko " + k[1]), "completed")
 	ko.stop()
+	# The big COUNTER!: its first frame, then the rest. Older builds also take the side.
+	yield(boot("Ninja", "Cowboy", {"char_distance": 20}), "completed")
+	yield(sec(2.5), "timeout")
+	var counter = game.get_child(0)
+	var t0 = OS.get_ticks_usec()
+	if "hold_until" in counter and counter.get("slam_time") != null:
+		counter.play(1, 1.0)
+	else:
+		counter.play(1.0)
+	yield(VisualServer, "frame_post_draw")
+	yield(VisualServer, "frame_post_draw")
+	print("CHK counter_first_two_frames_us=", OS.get_ticks_usec() - t0)
+	yield(_time("counter", 0.6), "completed")
 	print("CHK static_mb=", OS.get_static_memory_usage() / 1048576.0, " texture_mb=", Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, " video_mb=", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, " nodes=", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " orphans=", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	print("CHK webp ", Image.new().has_method("load_webp_from_buffer"))
 	if ResourceLoader.exists("res://GearHUD/Art.gd"):

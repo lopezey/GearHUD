@@ -1,5 +1,5 @@
 # 1920x1080 pictures for the store pages, from real moves. GEAR_LOOK=1 for the Strive look,
-# GEAR_PART=1..3 so the parts can run side by side. The intro is in gallery.gd and the
+# GEAR_PART=1..4 so the parts can run side by side. The intro is in gallery.gd and the
 # character select styles in select_gallery.gd.
 func big(n):
 	yield(VisualServer, "frame_post_draw")
@@ -21,6 +21,8 @@ func _hp(side, share):
 	f.trail_hp = f.hp
 
 func _fight(p1 = "Ninja", p2 = "Cowboy", gap = 20):
+	if main != null:
+		_set("round_start", false)  # the intro would still be up
 	yield(boot(p1, p2, {"char_distance": gap, "starting_meter": "2.0"}), "completed")
 	yield(sec(2.2), "timeout")
 
@@ -31,6 +33,8 @@ func _until(node, secs = 3.0):
 
 func run():
 	var part = int(OS.get_environment("GEAR_PART"))
+	if part == 4:
+		yield(boot(), "completed")
 	if part == 1:
 		yield(_fight(), "completed")
 		_set("counter_size", 1)
@@ -74,6 +78,18 @@ func run():
 		main.start_ghost()
 		yield(_until(main.get_node("HudLayer/HudLayer/GearHud/Lethal2"), 5.0), "completed")
 		yield(big("lethal"), "completed")
+	elif part == 4:
+		_set("round_start", false)
+		_set("counter_size", 2)
+		yield(boot("Ninja", "Cowboy", {"char_distance": 50}), "completed")
+		yield(turn("GroundedPunch", null, "VSlash", null), "completed")
+		yield(sec(0.45), "timeout")
+		yield(big("punish"), "completed")
+		yield(boot("Ninja", "Cowboy", {"char_distance": 20}), "completed")
+		yield(turn("GroundedPunch", null, "VSlash", null), "completed")
+		yield(turn("Wait", null, "HSlash", null), "completed")
+		yield(sec(0.45), "timeout")
+		yield(big("reversal"), "completed")
 	else:
 		while get_node_or_null("/root/Main") == null:
 			yield(get_tree(), "idle_frame")

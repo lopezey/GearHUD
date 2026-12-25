@@ -4,6 +4,7 @@ extends Node2D
 # number, as in Strive. Big hits get the full-screen word in CounterMoment.gd.
 
 const GOLD = Color("f2b52c")
+const STRIVE_GOLD = Color("ffc541")
 const TOP = 45.0
 const EDGE = 14.0
 const HOLD = 1.2
@@ -15,11 +16,17 @@ var drop = 0.0  # lower, to clear bars that reach further down
 var _tween: SceneTreeTween
 var _letters = []
 var _bottom = 0.0
+var _brush = Sprite.new()
+var _wide = 0.0
+var _strive = false
+var _art = false
 
 
 func _init() -> void:
 	visible = false
 	z_index = 11  # over the combo number and other pop-ups
+	_brush.visible = false
+	add_child(_brush)
 	for text in ["C", "OUNTER"]:
 		var label = Label.new()
 		label.text = text
@@ -29,16 +36,36 @@ func _init() -> void:
 
 
 func set_strive(on: bool) -> void:
-	var fonts = [Art.font(on, 60 if on else 45, 3), Art.font(on, 32 if on else 27, 3)]
+	_strive = on
+	_lay_out()
+
+
+# In the Strive look: a thin brown edge, letters set close, and paint behind their feet.
+func set_art(on: bool) -> void:
+	_art = on
+	_brush.visible = on
+	_lay_out()
+
+
+func _lay_out() -> void:
+	var on = _strive
+	var edge = 1 if _art else 3
+	var rim = Art.RIM if _art else Color("07080a")
+	var fonts = [Art.font(on, 60 if on else 45, edge, rim), Art.font(on, (36 if _art else 32) if on else 27, edge, rim)]
 	var widths = []
 	for i in range(2):
 		_letters[i].add_font_override("font", fonts[i])
 		widths.append(fonts[i].get_string_size(_letters[i].text).x)
+	if _art:
+		widths[0] -= 3
 	var x = 640.0 - EDGE - widths[0] - widths[1] if flip else EDGE
 	_letters[0].rect_position = Vector2(round(x), TOP)
 	# Both sizes stand on the same line.
 	_letters[1].rect_position = Vector2(round(x + widths[0]), round(TOP + fonts[0].get_ascent() - fonts[1].get_ascent()))
 	_bottom = TOP + fonts[0].get_height()
+	_wide = widths[0] + widths[1]
+	if _art:
+		Art.banner(_brush, "counter", _letters[0].rect_position.x, _wide, 6, TOP + fonts[0].get_ascent(), flip)
 
 
 func bottom_y() -> float:
@@ -47,8 +74,9 @@ func bottom_y() -> float:
 
 func play(strength := 1.0) -> void:
 	stop()
+	var gold = STRIVE_GOLD if _art else GOLD
 	for label in _letters:
-		label.add_color_override("font_color", Color(GOLD.r * strength, GOLD.g * strength, GOLD.b * strength))
+		label.add_color_override("font_color", Color(gold.r * strength, gold.g * strength, gold.b * strength))
 	visible = true
 	_slam(SLAM)
 	modulate = Color(3, 3, 3)
