@@ -490,6 +490,8 @@ func _side(i):
 		banner.modulate.a = 0.0 if hide_banner else 1.0
 		_save(portrait, "self_modulate")
 		portrait.self_modulate.a = 0.0 if _change.empty(i+1) else _saved_get(portrait, "self_modulate").a
+	if _behind != null:
+		_behind.follow(i,banner)
 	_place(portrait,_alt.portraits_at[i].x,_alt.portraits_at[i].y,64,64) if style > 0 else _place(portrait,74 if i==0 else 502,54,64,64)
 	var sx = _alt.buttons_at[i].x if style > 0 else (19 if i==0 else (531 if _other else 485))
 	var sy = _alt.buttons_at[i].y if style > 0 else 199
