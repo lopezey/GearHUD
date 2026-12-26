@@ -1,5 +1,4 @@
 extends Node2D
-# A backdrop under the native settings panel. The game still owns every value.
 const INK = Color("0b0c10")
 const RED = Color("d51e3b")
 var panel
@@ -11,7 +10,7 @@ var drawer = false
 var _skin = null
 var _overrides = []
 var _original
-var _orig_panel_idx = -1
+var _over_panel = null
 var _last_draw_sig = []
 
 func _style(control, key, color):
@@ -44,9 +43,9 @@ func setup(css,skin):
 	drawer = skin.style > 0
 	compact = drawer
 	if drawer:
-		_orig_panel_idx = panel.get_index()
 		var above = max(css.scroll_container.get_index(), css.searchBar.get_index())
-		if _orig_panel_idx < above:
+		if panel.get_index() < above:
+			_over_panel = css.get_child(panel.get_index() + 1)
 			css.move_child(panel, above)
 	css.add_child(self)
 	css.move_child(self,panel.get_index())
@@ -116,8 +115,8 @@ func clear():
 	var parent = get_parent()
 	if parent != null:
 		parent.remove_child(self)
-		if _orig_panel_idx >= 0 and is_instance_valid(panel) and panel.get_parent() == parent:
-			parent.move_child(panel, min(_orig_panel_idx, parent.get_child_count() - 1))
+		if is_instance_valid(_over_panel) and is_instance_valid(panel) and panel.get_parent() == parent and _over_panel.get_parent() == parent:
+			parent.move_child(panel, _over_panel.get_index())
 	queue_free()
 
 func _draw():

@@ -1,9 +1,6 @@
 extends Reference
-# Alternate Character Select layouts for Gear HUD:
-#   style == 1: Guilty Gear XX Slash / AC+R radial concentric wheel (16 outer + 8 inner = 24)
-#   style == 2: Guilty Gear Xrd REV 2 gothic honeycomb cluster (24 hex cells around center RANDOM)
-# All static polygons are precomputed once in setup() for zero per-frame trig overhead.
 
+const NAME_WIDTH = [0, 42.0, 44.0, 0, 46.0]
 const INK = Color("0b0c10")
 const BONE = Color("f4f1e8")
 const GOLD = Color("ffd415")
@@ -15,14 +12,45 @@ const P2_WING = Color("38141c")
 const TEAL = Color("28c89e")
 const BRONZE = Color("c45424")
 const AMBER = Color("e89b2d")
+const METAL = [Color("a8834f"), Color("5a4229")]
+const METAL_EMPTY = [Color("41342a"), Color("2a211b")]
+const FIELD = Color("5a3324")
+const FIELD_EMPTY = Color("15110f")
+const FIELD_P1 = Color("5b4fa8")
+const FIELD_P2 = Color("a8404a")
+const STEEL = [Color("8b8e97"), Color("3f4148")]
+const STEEL_EMPTY = [Color("45474e"), Color("24252a")]
+const PLATE = Color("33353c")
+const PLATE_EMPTY = Color("1b1c20")
 
 var style = 1
-var slots = []        # Array of {pos, outer_poly, inner_poly, tag_pos, icon_size, hit}
-var _bg_polys = []    # Array of [PoolVector2Array, Color] precomputed once
+var centers = [Vector2(22, -12), Vector2(-22, -12)]
+var art_size = Vector2(164, 178)
+var picks_at = [Rect2(8, 40, 170, 268), Rect2(462, 40, 170, 268)]
+var buttons_at = [Vector2(14, 314), Vector2(542, 314)]
+var portraits_at = [Vector2(56, 148), Vector2(520, 148)]
+var roster_at = Rect2(176, 24, 288, 284)
+var wheel_at = Rect2(140, 24, 360, 301)
+var colors = []
+var middle = 166.0
+var _by = 1.0
+var _marks = []
+var slots = []
+var _bg_polys = []
 var _core_outer = PoolVector2Array()
 var _core_inner = PoolVector2Array()
 var _core_arcs = []
 var _xl_font = null
+var _board = null
+var _paints = []
+
+
+class Board extends Node2D:
+	var shapes = []
+
+	func _draw() -> void:
+		for shape in shapes:
+			draw_colored_polygon(shape[0], shape[1])
 
 
 func _ring_arc(cx, cy, r0, r1, a0, a1, steps) -> PoolVector2Array:
@@ -52,6 +80,28 @@ func _hex(cx, cy, r) -> PoolVector2Array:
 	return pts
 
 
+func _paint_board(paints: Array) -> void:
+	if paints == _paints:
+		return
+	_paints = paints
+	var shapes = _bg_polys.duplicate()
+	for j in range(slots.size()):
+		var s = slots[j]
+		var paint = paints[j]
+		shapes.append([s.outer, paint[1]])
+		shapes.append([s.lit, paint[0]])
+		shapes.append([s.inner, paint[2]])
+		if paint[3] and j < _marks.size():
+			for stroke in _marks[j]:
+				shapes.append([stroke, colors[1][1]])
+	_board.shapes = shapes
+	_board.update()
+
+
+func _lit_edges(outer: PoolVector2Array, inner: PoolVector2Array) -> PoolVector2Array:
+	return PoolVector2Array([outer[4], outer[5], outer[0], outer[1], inner[1], inner[0], inner[5], inner[4]])
+
+
 func _seg(p0: Vector2, p1: Vector2, w: float) -> PoolVector2Array:
 	var d = (p1 - p0).normalized()
 	var n = Vector2(-d.y, d.x) * (w * 0.5)
@@ -64,75 +114,79 @@ func setup(skin, sel_style: int) -> void:
 	slots.clear()
 	_bg_polys.clear()
 	_core_arcs.clear()
+	_marks.clear()
+	_by = 0.92 if skin._other else 1.0
+	middle = 175.0 if skin._other else 166.0
+	_build()
+	_paints = []
+	_board = Board.new()
+	_board.show_behind_parent = true
+	skin.add_child(_board)
+
+
+func _build() -> void:
 	if style == 1:
+		colors = [STEEL, STEEL_EMPTY, PLATE, PLATE_EMPTY]
 		_build_ggxx()
 	else:
+		colors = [METAL, METAL_EMPTY, FIELD, FIELD_EMPTY]
 		_build_xrd()
 
 
 func _build_ggxx() -> void:
-	var cx = 320.0
-	var cy = 172.0
-	var r_in = 32.0
-	var r_mid = 76.0
-	var r_out = 124.0
-	var rim = Color("4a382c")
-	var web = Color("1d3f8c")
-	_bg_polys.append([PoolVector2Array([Vector2(262, 22), Vector2(378, 22), Vector2(396, 170), Vector2(244, 170)]), INK])
-	for t in range(24):
-		var a = TAU * float(t) / 24.0
-		_bg_polys.append([_ring_arc(cx, cy, r_out + 2, r_out + 7, a - 0.07, a + 0.07, 2), rim.darkened(0.25)])
-	_bg_polys.append([_circle(cx, cy, r_out + 4, 48), rim])
-	_bg_polys.append([_circle(cx, cy, r_out + 1, 48), Color("141014")])
-	for rr in [r_in + 10, r_mid, r_out - 14]:
-		_bg_polys.append([_ring_arc(cx, cy, rr - 1, rr, 0, TAU, 48), web])
-	for s in range(16):
-		var a = -PI * 0.5 + TAU * float(s) / 16.0
-		_bg_polys.append([_seg(Vector2(cx + cos(a) * r_in, cy + sin(a) * r_in), Vector2(cx + cos(a) * r_out, cy + sin(a) * r_out), 1.0), web])
-	# 16 outer wedges
-	for i in range(16):
-		var a0 = -PI * 0.5 + TAU * float(i) / 16.0 + 0.032
-		var a1 = -PI * 0.5 + TAU * float(i + 1) / 16.0 - 0.032
-		var am = (a0 + a1) * 0.5
-		var rm = (r_mid + r_out) * 0.5
-		slots.append({
-			"pos": Vector2(cx + cos(am) * rm, cy + sin(am) * rm),
-			"outer": _ring_arc(cx, cy, r_mid + 2, r_out - 2, a0, a1, 5),
-			"inner": _ring_arc(cx, cy, r_mid + 4, r_out - 4, a0 + 0.015, a1 - 0.015, 5),
-			"tag": Vector2(cx + cos(am) * (r_out - 1), cy + sin(am) * (r_out - 1)),
-			"icon": 20.0,
-			"hit": Vector2(28, 28),
-		})
-	# 8 inner wedges
-	for i in range(8):
-		var a0 = -PI * 0.5 + TAU * float(i) / 8.0 + 0.06
-		var a1 = -PI * 0.5 + TAU * float(i + 1) / 8.0 - 0.06
-		var am = (a0 + a1) * 0.5
-		var rm = (r_in + r_mid) * 0.5
-		slots.append({
-			"pos": Vector2(cx + cos(am) * rm, cy + sin(am) * rm),
-			"outer": _ring_arc(cx, cy, r_in + 3, r_mid - 2, a0, a1, 6),
-			"inner": _ring_arc(cx, cy, r_in + 5, r_mid - 4, a0 + 0.025, a1 - 0.025, 6),
-			"tag": Vector2(cx + cos(am) * (r_mid - 2), cy + sin(am) * (r_mid - 2)),
-			"icon": 18.0,
-			"hit": Vector2(26, 26),
-		})
-	_core_outer = _circle(cx, cy, r_in + 2, 32)
-	_core_inner = _circle(cx, cy, r_in - 6, 32)
+	var c = Vector2(320.0, middle)
+	var r_in = round(36.0 * _by)
+	var r_mid = round(79.0 * _by)
+	var r_out = round(129.0 * _by)
+	_bg_polys.append([PoolVector2Array([Vector2(248, 22), Vector2(392, 22), Vector2(410, 170), Vector2(230, 170)]), INK])
+	for t in range(8):
+		var a = TAU * (float(t) + 0.5) / 8.0
+		_bg_polys.append([_ring_arc(c.x, c.y, r_out, r_out + 9, a - 0.13, a + 0.13, 3), INK])
+		_bg_polys.append([_ring_arc(c.x, c.y, r_out, r_out + 8, a - 0.12, a + 0.12, 3), STEEL[1]])
+		_bg_polys.append([_ring_arc(c.x, c.y, r_out + 6, r_out + 8, a - 0.12, a + 0.12, 3), STEEL[0]])
+	_bg_polys.append([_circle(c.x, c.y, r_out + 5, 64), INK])
+	_bg_polys.append([_circle(c.x, c.y, r_out + 4, 64), Color("5d6068")])
+	_bg_polys.append([_circle(c.x, c.y, r_out + 2, 64), Color("121317")])
+	_bg_polys.append([_ring_arc(c.x, c.y, r_mid - 2, r_mid, 0, TAU, 48), Color("5d6068")])
+	for ring in [[16, r_mid + 1, r_out, 0.022, 5, 30], [8, r_in + 3, r_mid - 3, 0.04, 6, 30]]:
+		for i in range(ring[0]):
+			var a0 = -PI * 0.5 + TAU * float(i) / ring[0] + ring[3]
+			var a1 = -PI * 0.5 + TAU * float(i + 1) / ring[0] - ring[3]
+			var way = Vector2(1, 0).rotated((a0 + a1) * 0.5)
+			var pos = c + way * (ring[1] + ring[2]) * 0.5
+			var outer = _ring_arc(c.x, c.y, ring[1], ring[2], a0, a1, ring[4])
+			var lit = Geometry.intersect_polygons_2d(outer, Transform2D(0.0, Vector2(-2, -2)).xform(outer))
+			slots.append({
+				"pos": pos,
+				"outer": outer,
+				"lit": lit[0] if lit.size() > 0 else outer,
+				"inner": _ring_arc(c.x, c.y, ring[1] + 2.5, ring[2] - 2.5, a0 + 2.5 / ring[2], a1 - 2.5 / ring[2], ring[4]),
+				"tag": pos + Vector2(10, -11),
+				"hit": Vector2(ring[5], ring[5]),
+			})
+			var side = way.rotated(PI * 0.5)
+			_marks.append([_seg(pos - way * 7 - side * 7, pos + way * 7 + side * 7, 3.0), _seg(pos - way * 7 + side * 7, pos + way * 7 - side * 7, 3.0)])
+	_core_outer = _circle(c.x, c.y, r_in + 2, 40)
+	_core_inner = _circle(c.x, c.y, 13, 24)
 	_core_arcs = [
-		[_ring_arc(cx, cy, r_in - 5, r_in + 1, 0, TAU, 32), TEAL],
-		[_ring_arc(cx, cy, r_in - 12, r_in - 9, 0.2, 2.4, 16), TEAL.darkened(0.25)],
-		[_ring_arc(cx, cy, r_in - 12, r_in - 9, 3.3, 5.5, 16), TEAL.darkened(0.25)],
+		[_ring_arc(c.x, c.y, r_in - 1, r_in + 1, 0, TAU, 40), Color("5d6068")],
+		[_ring_arc(c.x, c.y, 15, 17, 0, TAU, 32), TEAL],
 	]
+
+
+func _draw_around(skin, text: String, r: float, color: Color) -> void:
+	var c = Vector2(320.0, middle)
+	for i in range(text.length()):
+		var turn = TAU * float(i) / text.length() - PI * 0.5
+		if text[i] != " ":
+			skin._text_at(text[i], c + Vector2(cos(turn), sin(turn)) * r, turn + PI * 0.5, 0, 0, 0, color, false, false, skin._small)
 
 
 func _build_xrd() -> void:
 	var cx = 320.0
-	var cy = 180.0
-	var hr = 20.0
-	# Hide main menu's stray blue ring behind the upper honeycomb
-	_bg_polys.append([PoolVector2Array([Vector2(262, 21), Vector2(378, 21), Vector2(396, 170), Vector2(244, 170)]), INK])
-	# True interlocking 7-row staggered honeycomb: 4 + 5 + 6 + 4 (+ center RND) + 6 + 5 + 4 = 34 hexes
+	var cy = middle
+	var hr = round(25.0 * _by)
+	_bg_polys.append([PoolVector2Array([Vector2(236, 21), Vector2(404, 21), Vector2(420, 170), Vector2(220, 170)]), INK])
 	var rows = [
 		[-1.5, -0.5, 0.5, 1.5],
 		[-2.0, -1.0, 0.0, 1.0, 2.0],
@@ -143,44 +197,61 @@ func _build_xrd() -> void:
 		[-1.5, -0.5, 0.5, 1.5],
 	]
 	for r_idx in range(rows.size()):
-		var y = cy + (r_idx - 3) * 30.5
+		var y = cy + (r_idx - 3) * round(38.0 * _by)
 		for col in rows[r_idx]:
-			var x = cx + col * 35.5
-			_bg_polys.append([_hex(x, y, hr + 2.5), Color("161216")])
+			var x = cx + col * 44.5 * _by
 			slots.append({
 				"pos": Vector2(x, y),
 				"outer": _hex(x, y, hr),
-				"inner": _hex(x, y, hr - 2.5),
-				"tag": Vector2(x, y - hr + 2),
-				"icon": 19.0,
-				"hit": Vector2(28, 28),
+				"inner": _hex(x, y, hr - 3.0),
+				"lit": _lit_edges(_hex(x, y, hr), _hex(x, y, hr - 3.0)),
+				"tag": Vector2(x, y - hr + 4),
+				"hit": Vector2(36, 36),
 			})
+	for plate in [[hr + 4.0, INK]]:
+		for s in slots + [{"pos": Vector2(cx, cy)}]:
+			_bg_polys.append([_hex(s.pos.x, s.pos.y, plate[0]), plate[1]])
 	_core_outer = _hex(cx, cy, hr + 2.0)
 	_core_inner = _hex(cx, cy, hr - 2.0)
 	_core_arcs = []
 
 
+func _slot_of(j: int, total: int) -> int:
+	if style != 1:
+		return j
+	var outside = total - int(round(total / 3.0))
+	if j < outside:
+		return int(16 - outside / 2 + j) % 16
+	return 16 + int(8 - (total - outside) / 2 + j - outside) % 8
+
+
 func place_roster(skin, entries: Array) -> void:
 	var scroll = skin.css.scroll_container
-	skin._place(scroll, 176, 44, 288, 260)
+	skin._place(scroll, roster_at.position.x, roster_at.position.y, roster_at.size.x, roster_at.size.y)
 	var total = min(slots.size(), entries.size() - skin.page * slots.size())
 	for idx in range(entries.size()):
 		var b = entries[idx]
 		var j = idx - skin.page * slots.size()
 		if j < 0 or j >= total:
 			skin._apply_value(b, "rect_position", Vector2(-2000, -2000))
+			skin.spot(b, b.rect_size, Vector2(-2000, -2000))
 			continue
-		var s = slots[j]
+		var at = _slot_of(j, total)
+		var s = slots[at]
 		skin._save(b, "rect_position")
 		skin._apply_value(b, "rect_scale", s.hit / b.rect_size)
 		b.rect_global_position = skin.to_global((s.pos - s.hit * 0.5).round())
-		skin.cards.append([b, s.pos.x, s.pos.y, j])
+		skin.spot(b, s.hit, b.rect_global_position)
+		skin.cards.append([b, s.pos.x, s.pos.y, at])
 
 
 func _draw_xl(skin, text: String, cx: float, cy: float, shadow: Color, max_w: float) -> void:
 	if text == "":
 		return
 	var width = _xl_font.get_string_size(text).x
+	if width * 0.7 > max_w:
+		skin.banner_name(text, cx, cy, max_w, Color.white, true, false)
+		return
 	var factor = min(1.0, max_w / max(1.0, width))
 	var base = Vector2(round(cx - width * factor * 0.5), round(cy + _xl_font.get_ascent() - _xl_font.get_height() * 0.5))
 	skin.draw_set_transform(base + Vector2(2, 2), 0, Vector2(factor, 1))
@@ -190,8 +261,25 @@ func _draw_xl(skin, text: String, cx: float, cy: float, shadow: Color, max_w: fl
 	skin.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 
+func _room(s: Dictionary) -> float:
+	if not s.has("room"):
+		var across = _reach(s.inner, Vector2(s.pos.x, s.pos.y + _foot(s) + 1.0), true)
+		s.room = max(NAME_WIDTH[style], 2.0 * min(s.pos.x - across.x, across.y - s.pos.x) - 2.0)
+	return s.room
+
+
 func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
-	# Top header bar (center hosts the MATCH RULES drawer button; extends full width on ultrawide)
+	_draw_header(skin)
+	_draw_slots(skin, picks)
+	_draw_center(skin)
+	_draw_sides(skin, showns, wms)
+	for i in [0, 1]:
+		skin._button(skin._sides[i][0].style_menu_button, buttons_at[i].x, buttons_at[i].y, 58, "STYLES")
+		skin._button(skin._sides[i][0].random_menu_button, buttons_at[i].x + 62, buttons_at[i].y, 18, "?")
+	_draw_pages(skin)
+
+
+func _draw_header(skin) -> void:
 	var pad = max(0.0, skin.position.x)
 	if style == 1:
 		skin._bar(-pad, 0, 640 + pad * 2, 22, 0, Color("141010"))
@@ -204,22 +292,50 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 		skin._text("VERSUS MODE", 96, 10, 140, AMBER)
 		skin._text("SELECT YOUR FIGHTER", 540, 10, 150, AMBER)
 
-	# Precomputed wheel or honeycomb backdrop
-	for item in _bg_polys:
-		skin.draw_colored_polygon(item[0], item[1])
 
-	# Draw all 24 slots (occupied with cards, empty slots as subtle dark frames)
+func _foot(s: Dictionary) -> float:
+	return s.get("foot", 1 if style == 1 else 3)
+
+
+func _reach(shape: PoolVector2Array, at: Vector2, along_x: bool) -> Vector2:
+	var out = Vector2(INF, -INF)
+	for i in range(shape.size()):
+		var a = shape[i]
+		var b = shape[(i + 1) % shape.size()]
+		if not along_x:
+			a = Vector2(a.y, a.x)
+			b = Vector2(b.y, b.x)
+		var line = at.y if along_x else at.x
+		if (a.y <= line) != (b.y <= line):
+			var x = a.x + (b.x - a.x) * (line - a.y) / (b.y - a.y)
+			out = Vector2(min(out.x, x), max(out.y, x))
+	return out
+
+
+func _view(s: Dictionary, named: bool) -> Rect2:
+	var key = "view_named" if named else "view"
+	if not s.has(key):
+		var tall = _reach(s.inner, s.pos, false)
+		if named:
+			tall.y = s.pos.y + _foot(s)
+		tall.x += 1.0
+		var across = _reach(s.inner, Vector2(s.pos.x, (tall.x + tall.y) * 0.5), true)
+		s[key] = Rect2(across.x, tall.x, across.y - across.x, tall.y - tall.x)
+	return s[key]
+
+
+func _draw_slots(skin, picks: Array) -> void:
+	var badges = []
+	var paints = []
+	var said = []
 	var card_map = {}
 	for card in skin.cards:
 		card_map[card[3]] = card[0]
-	var default_border = Color("5c544d") if style == 1 else Color("786448")
-	var default_fill = Color("1d1d24") if style == 1 else Color("1c1718")
 	for j in range(slots.size()):
 		var s = slots[j]
 		var b = card_map.get(j)
 		if b == null or not is_instance_valid(b):
-			skin.draw_colored_polygon(s.outer, default_border.darkened(0.45))
-			skin.draw_colored_polygon(s.inner, INK)
+			paints.append([colors[1][0], colors[1][1], colors[3], true])
 			continue
 		var tag = ""
 		for i in [0, 1]:
@@ -227,59 +343,64 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 				tag += str(i + 1)
 		var gone = tag == "" and skin.missing(b)
 		var hot = not gone and (b.is_hovered() or b.has_focus())
-		var border = skin.side_tint(skin.css.current_player - 1) if hot else default_border
-		var fill = default_fill
-		if gone:
-			border = default_border.darkened(0.45)  # as an empty slot
-			fill = INK
+		var border = skin.side_tint(skin.css.current_player - 1)
 		if tag != "":
 			border = P1_COL if tag.begins_with("1") else P2_COL
-			fill = P1_WING if tag.begins_with("1") else P2_WING
-		elif hot:
-			fill = P1_WING if skin.css.current_player == 1 else P2_WING
-		skin.draw_colored_polygon(s.outer, border)
-		skin.draw_colored_polygon(s.inner, fill)
-		# Portrait inside wedge/hex
+		var lit = tag != "" or hot
+		var first = tag.begins_with("1") if tag != "" else skin.css.current_player == 1
+		var metal = [Color.white if hot else border, border] if lit else colors[1] if gone else colors[0]
+		paints.append([metal[0], metal[1], (FIELD_P1 if first else FIELD_P2) if lit else colors[3] if gone else colors[2], false])
 		var figure = b.get_node_or_null("CCFigureClip/Figure") if skin._other else null
 		var icon = figure if figure != null else b.get_node_or_null("ClipContents/TextureRect")
 		if icon != null and icon.texture != null:
-			var tex = icon.texture
-			var r = skin._region(tex)
-			var sz = (r.size * (s.icon / max(1.0, max(r.size.x, r.size.y)))).round()
-			var dest = Rect2((s.pos - sz * 0.5).round(), sz)
-			var tint = skin.GONE if gone else Color.white if (hot or tag != "") else Color(0.72, 0.74, 0.80, 0.92)
+			var tint = skin.GONE if gone else Color.white
 			tint.a *= b.modulate.a * (figure.self_modulate.a if figure != null else 1.0)
-			skin.draw_texture_rect_region(tex, dest, r, tint)
-		# Character Codex prompt over active slot
+			skin.draw_head(icon.texture, s.inner, _view(s, skin.names), tint, s.get("by", 1.0))
 		var prompt = b.get_node_or_null("CharSelectOptionsPrompt")
 		if prompt != null and prompt.visible:
 			skin._draw_codex_prompt(prompt, s.pos.x, s.pos.y - 17)
 			continue
-		# P1 / P2 corner badge
+		if skin.names:
+			var top = _foot(s)
+			if not s.has("plate"):
+				s.plate = Geometry.intersect_polygons_2d(s.inner, PoolVector2Array([s.pos + Vector2(-40, top), s.pos + Vector2(40, top), s.pos + Vector2(40, 40), s.pos + Vector2(-40, 40)]))
+			for foot in s.plate:
+				skin.draw_colored_polygon(foot, Color(0.04, 0.04, 0.05, 0.82))
+			var ink = Color("5a5d68") if gone else skin.side_tint(skin.css.current_player - 1) if hot else Color.white
+			said.append([b.text, s.pos.x, round(s.pos.y + top + s.get("text", 6)), _room(s), ink])
 		if tag != "":
-			for k in range(tag.length()):
-				var ch = tag[k]
-				var p1_t = (ch == "1")
-				var tc = P1_COL if p1_t else P2_COL
-				var tp = s.tag + Vector2(-8 + k * 14 if tag.length() > 1 else 0, 0)
-				skin._bar(tp.x - 6, tp.y - 5, 12, 10, 2, tc)
-				skin._text(ch, tp.x + 1, tp.y, 11, INK, false, true)
+			badges.append([s, tag])
+	_paint_board(paints)
+	for n in said:
+		skin.draw_name(n[0], n[1], n[2], n[3], n[4])
+	for badge in badges:
+		var s = badge[0]
+		var tag = badge[1]
+		for k in range(tag.length()):
+			var ch = tag[k]
+			var p1_t = (ch == "1")
+			var tc = P1_COL if p1_t else P2_COL
+			var tp = s.tag + Vector2(-8 + k * 14 if tag.length() > 1 else 0, 0)
+			skin._bar(tp.x - 6, tp.y - 5, 12, 10, 2, tc)
+			skin._text(ch, tp.x + 1, tp.y, 11, INK, false, true)
 
-	# Center RANDOM orb / hex
+
+func _draw_center(skin) -> void:
 	var rnd_hot = skin.search.random_button.is_hovered() or skin.search.random_button.has_focus()
 	if style == 1:
 		skin.draw_colored_polygon(_core_outer, Color("090b10"))
 		for arc in _core_arcs:
 			skin.draw_colored_polygon(arc[0], Color.white if rnd_hot else arc[1])
-		skin.draw_colored_polygon(_core_inner, Color("1a3234") if rnd_hot else Color("101820"))
-		skin._text("RANDOM", 320, 172, 50, Color.white if rnd_hot else TEAL)
+		skin.draw_colored_polygon(_core_inner, TEAL if rnd_hot else Color("0c2624"))
+		_draw_around(skin, "RANDOM AREA RANDOM AREA ", 26.0 * _by, Color.white if rnd_hot else TEAL)
 	else:
 		skin.draw_colored_polygon(_core_outer, GOLD if rnd_hot else RED)
 		skin.draw_colored_polygon(_core_inner, RED if rnd_hot else Color("3a1218"))
-		skin._text("?", 320, 178, 24, Color.white, true, true)
-		skin._text("RND", 320, 191, 30, GOLD)
+		skin._text("?", 320, middle - 2, 24, Color.white, true, true)
+		skin._text("RND", 320, middle + 12, 34, GOLD)
 
-	# Side fighter names, wordmarks, CLICK TO CHANGE, and STYLES / ?
+
+func _draw_sides(skin, showns: Array, wms: Array) -> void:
 	for i in [0, 1]:
 		var left = (i == 0)
 		var d = 1 if left else -1
@@ -291,33 +412,30 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 			else:
 				_draw_xl(skin, showns[i].to_upper(), nx, 292, col, 152.0)
 		else:
-			# Xrd Rev 2 angled brush-slash name ribbon
-			var tall = 5 if skin.strive else 0  # the Strive capitals are taller
+			var tall = 5 if skin.strive else 0
 			skin._bar(4 if left else 476, 276 - tall, 160, 28 + tall, 10 * d, INK)
 			skin._bar(4 if left else 476, 302, 160, 3, 2 * d, col)
 			skin._text("PLAYER " + str(i + 1), 40 if left else 600, 282 - tall, 70, col, false, true)
 			if wms[i] != null and wms[i][0] != null:
 				skin._banner_wordmark(wms[i][0], nx, 294)
 			else:
-				skin._text(showns[i].to_upper(), nx, 292 if skin.strive else 294, 144, Color.white, true, true)
+				skin.banner_name(showns[i].to_upper(), nx, 292 if skin.strive else 294, 144, Color.white)
 		if skin.hint(i):
 			var hx = 14 if left else 514
-			var hy = 256 if style == 1 else 248  # clear of the PLAYER label
+			var hy = 256 if style == 1 else 248
 			skin._bar(hx, hy, 112, 16, 6 * d, col)
 			skin._bar(hx + 2, hy + 2, 108, 14, 5 * d, INK)
 			skin._text("CLICK TO CHANGE", hx + 56 + 3 * d, hy + 9, 104, Color.white, false, true)
-		var bx = 14 if left else 542
-		skin._button(skin._sides[i][0].style_menu_button, bx, 314, 58, "STYLES")
-		skin._button(skin._sides[i][0].random_menu_button, bx + 62, 314, 18, "?")
 
-	# Pagination (< 1 / 3 >) centered above GO
+
+func _draw_pages(skin) -> void:
+	var pad = max(0.0, skin.position.x)
 	var ax0 = 278
 	var ax1 = 339
 	skin._button(skin._arrows[0], ax0, 310, 18, "<")
 	skin._button(skin._arrows[1], ax1, 310, 18, ">")
 	skin._text("%d / %d" % [skin.page + 1, skin.pages], 320, 318, 36, GOLD)
 
-	# YourOnlySelect filter tabs at top-center if installed
 	if skin._other:
 		var tx = 198
 		var tws = [40, 74, 46, 60]
@@ -331,5 +449,4 @@ func draw_screen(skin, picks: Array, showns: Array, wms: Array) -> void:
 			skin._text(labels[j], tx + w * 0.5 + 2, 32)
 			tx += w + 4
 
-	# Subtle bottom strip backdrop (extends full width on ultrawide)
 	skin._bar(-pad, 336, 640 + pad * 2, 24, 0, Color(0.04, 0.04, 0.06, 0.90))

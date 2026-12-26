@@ -1,5 +1,4 @@
 extends Node
-# Starts the HUD. The loader needs this file's name to start with "modmain".
 
 const Adapter = preload("res://GearHUD/Adapter.gd")
 const Watcher = preload("res://GearHUD/Watcher.gd")
@@ -12,7 +11,6 @@ func _init(modLoader = ModLoader):
 	modLoader.installScriptExtension("res://GearHUD/ModOptions.gd")
 
 
-# The main scene is rebuilt after every trip to the menu, taking the HUD with it.
 func _physics_process(_delta: float) -> void:
 	var main = get_node_or_null("/root/Main")
 	if main == null or main == _main or main.get_node_or_null("%HudLayer") == null:

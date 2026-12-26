@@ -1,15 +1,13 @@
 extends Node2D
-# Click a fighter's side on character select to change that pick (local matches). Your Only
-# Select does this itself, so none of it is used when that mod is on.
 
-const ART_HIDDEN_X = {1: -240.0, 2: 880.0}  # where the game keeps select art before it slides in
+const ART_HIDDEN_X = {1: -240.0, 2: 880.0}
 
 var css
 var skin
 var _sides = {}
 var _slides = {}
-var _held = false  # both have picked: pointing at the list no longer swaps the fighters shown
-var _over = {1: false, 2: false}  # the mouse is on that side's small portrait
+var _held = false
+var _over = {1: false, 2: false}
 
 
 func setup(new_skin) -> void:
@@ -21,8 +19,8 @@ func setup(new_skin) -> void:
 		b.self_modulate.a = 0
 		b.focus_mode = Control.FOCUS_NONE
 		b.visible = false
-		b.rect_position = Vector2(8 if p == 1 else 462, 40) if skin.style > 0 else Vector2(8 if p == 1 else 454, 26)
-		b.rect_size = Vector2(170, 268) if skin.style > 0 else Vector2(178, 168)
+		b.rect_position = skin._alt.picks_at[p - 1].position if skin.style > 0 else Vector2(8 if p == 1 else 454, 26)
+		b.rect_size = skin._alt.picks_at[p - 1].size if skin.style > 0 else Vector2(178, 168)
 		b.connect("pressed", self, "deselect", [p])
 		add_child(b)
 		_sides[p] = b
@@ -36,7 +34,6 @@ func hint(p) -> bool:
 	return _sides[p].visible and _sides[p].is_hovered()
 
 
-# A side with no pick, whose turn it isn't: it still holds the last fighter shown there.
 func empty(p) -> bool:
 	return css.singleplayer and not picked(p) and p != css.current_player
 
@@ -61,7 +58,6 @@ func refresh(popup: bool) -> void:
 	var both = picked(1) and picked(2)
 	_hold(css.singleplayer and both)
 	if css.singleplayer and both and css.go_button.disabled:
-		# The game takes P1's pick to always be the first of the two.
 		css.current_player = 2
 		for b in css.buttons:
 			if is_instance_valid(b):
@@ -72,10 +68,11 @@ func refresh(popup: bool) -> void:
 		b.visible = css.singleplayer and picked(p) and not popup and css.loads_settled()
 		var anim = css.get_node("SelectionArt/%" + ("Left" if p == 1 else "Right") + "AnimPlayer")
 		if _slides.has(p) and anim.is_playing():
-			_stop(p)  # someone new is sliding in
-		# The button lies over the small portrait, which the game shows on hover.
+			_stop(p)
 		var display = css.get_node("%%P%dDisplay" % p)
 		var portrait = display.get_node("%CharacterPortrait")
+		if b.visible:
+			skin._apply_value(portrait, "mouse_filter", Control.MOUSE_FILTER_IGNORE)
 		var over = hint(p) and portrait.get_global_rect().has_point(portrait.get_global_mouse_position())
 		if over != _over[p] and display.has_method("_on_portrait_mouse_entered"):
 			_over[p] = over
@@ -105,8 +102,6 @@ func deselect(p) -> void:
 func _slide_away(p) -> void:
 	var art = css.get_node("SelectionArt")
 	var side = "Left" if p == 1 else "Right"
-	# Some fighters (Gyre) put their own picture on the game's and only tidy up when the
-	# screen closes. It would stay there for whoever is picked next.
 	var rect = art.get_node("%Character" + side)
 	rect.self_modulate.a = 1.0
 	for child in rect.get_children():
@@ -116,7 +111,7 @@ func _slide_away(p) -> void:
 		loading.disconnect("animation_started", c.target, c.method)
 	if not art.visible:
 		return
-	art.get_node("%" + side + "AnimPlayer").stop(true)  # the next one plays from its start
+	art.get_node("%" + side + "AnimPlayer").stop(true)
 	BorderManager.set_border_color(p, BorderManager.menu_color)
 	_stop(p)
 	_slides[p] = create_tween()

@@ -1,4 +1,4 @@
-# Pictures of the three character select styles with both fighters picked.
+# Pictures of the character select styles with both fighters picked.
 func run():
 	while get_node_or_null("/root/Main") == null:
 		yield(get_tree(), "idle_frame")
@@ -15,7 +15,7 @@ func run():
 				css._on_button_pressed(b)
 				break
 		yield(sec(0.5), "timeout")
-	for style in [[0, "character_select"], [1, "ggxx_select"], [2, "xrd_select"]]:
+	for style in [[0, "character_select"], [1, "ggxx_select"], [2, "xrd_select"], [3, "alt_select"], [4, "ultimax_select"]]:
 		page.set_option("character_select_style", style[0])
 		page.refresh_values()
 		yield(sec(1), "timeout")

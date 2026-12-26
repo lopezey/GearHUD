@@ -1,18 +1,15 @@
 extends "res://SoupModOptions/OptionTypes/ModOptionObject.gd"
-# A heading in Mod Options that folds away the settings under it, down to the next heading.
-# Which ones are folded is saved as one hidden text option. (The menu's own categories would
-# move the settings to other names, and everyone would lose what they have saved.)
 
 const KEY = "folded_sections"
 
 var page = null
 var _bar: Button
 var _hint: Label
-var _folded = []  # what this heading has hidden
+var _folded = []
 
 
 func _init() -> void:
-	ignore = true  # not a setting itself
+	ignore = true
 
 
 func setup(new_page, key: String, title: String) -> void:
@@ -29,7 +26,7 @@ func _build() -> void:
 	_bar.flat = true
 	_bar.text = "--- %s ---" % display_name
 	_bar.size_flags_horizontal = SIZE_EXPAND_FILL
-	_bar.mouse_filter = MOUSE_FILTER_PASS  # the wheel still scrolls the page
+	_bar.mouse_filter = MOUSE_FILTER_PASS
 	_bar.connect("pressed", self, "_flip")
 	add_child(_bar)
 	_hint = Label.new()

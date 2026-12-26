@@ -39,7 +39,7 @@ func run():
 		b.text = "Test %d" % i
 		b.rect_min_size = Vector2(72, 40)
 		css.bttContainer.add_child(b)
-	for style in [0, 1, 2]:
+	for style in [0, 1, 2, 3, 4]:
 		page.set_option("character_select_style", style)
 		page.refresh_values()
 		yield(sec(0.6), "timeout")

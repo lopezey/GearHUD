@@ -1,6 +1,4 @@
 extends Node2D
-# A thin slanted gauge in the game's own flat two-tone style. It empties toward the
-# outer edge of the screen; the full end is always the one nearest the clock.
 
 const FRAME = Color("4d5d68")
 const EMPTY = Color(0.043, 0.047, 0.063, 0.48)
@@ -18,7 +16,7 @@ export var color = Color.yellow
 export var highlight = Color.white
 export var notch = -1.0
 export var from_left = false
-export var tension = false  # the super meter, which the Strive look draws its own way
+export var tension = false
 
 var _value = 1.0
 var _lost = 0.0
@@ -27,18 +25,18 @@ var _frame = FRAME
 var _strive = false
 var _back = STRIVE_BACK
 var _sections = 0
+var _over = 0.0
+var _over_was = 0.0
+var _over_after = -1.0
+var _over_tones = []
 
 
-# Strive's own gauge: straight, frameless, shading from `highlight` at the outer edge
-# to `color` at the clock.
 func set_strive(on: bool) -> void:
 	if on != _strive:
 		_strive = on
 		update()
 
 
-# `lost` is drawn in red past the value. `predicted` shades what the turn preview
-# expects to lose; negative hides it.
 func show_values(value: float, lost := 0.0, predicted := -1.0) -> void:
 	value = clamp(value, 0.0, 1.0)
 	lost = clamp(lost, 0.0, 1.0)
@@ -49,6 +47,38 @@ func show_values(value: float, lost := 0.0, predicted := -1.0) -> void:
 		update()
 
 
+func show_over(value := 0.0, was := 0.0, after := -1.0, tones := []) -> void:
+	if value != _over or was != _over_was or after != _over_after or tones != _over_tones:
+		_over = value
+		_over_was = was
+		_over_after = after
+		_over_tones = tones
+		update()
+
+
+func _draw_over() -> void:
+	if _over <= 0.0:
+		return
+	_over_part(_over, max(_over, _over_was), LOST, LOST)
+	_over_part(0.0, _over, _over_tones[0], _over_tones[1])
+	if _over_after >= 0.0 and _over_after < _over:
+		var tone = Color(0.77, 0.09, 0.16, 0.6)
+		_over_part(_over_after, _over, tone, tone)
+	if _over < 1.0:
+		_over_part(_over, _over + 1.0 / size.x, INK, INK)
+
+
+func _over_part(from: float, to: float, main: Color, light: Color) -> void:
+	if _strive:
+		_share(from, to, light, main)
+		return
+	var a = round(size.x * (from if from_left else 1.0 - to))
+	var b = round(size.x * (to if from_left else 1.0 - from))
+	_slab(a, b, 0, size.y, main)
+	if main != light:
+		_slab(a, b, 1, 3, light)
+
+
 func set_tones(main: Color, light: Color) -> void:
 	if main != color or light != highlight:
 		color = main
@@ -56,7 +86,6 @@ func set_tones(main: Color, light: Color) -> void:
 		update()
 
 
-# What shows behind an unfilled Strive gauge.
 func set_back(tone := STRIVE_BACK) -> void:
 	if tone != _back:
 		_back = tone
@@ -69,14 +98,12 @@ func set_frame(tone: Color) -> void:
 		update()
 
 
-# Thin lines that split the gauge into this many equal parts. 0 for none.
 func set_sections(count: int) -> void:
 	if count != _sections:
 		_sections = count
 		update()
 
 
-# Dark over the fill, and light where the gauge is empty so that they still show.
 func _draw_sections() -> void:
 	for i in range(1, _sections):
 		var share = float(i) / _sections
@@ -96,7 +123,6 @@ func _slab(x0: float, x1: float, y0: float, y1: float, tone: Color) -> void:
 	draw_colored_polygon(PoolVector2Array([Vector2(x0 + top, y0), Vector2(x1 + top, y0), Vector2(x1 + bottom, y1), Vector2(x0 + bottom, y1)]), tone)
 
 
-# One stretch of the gauge art. Its ends keep their shape however wide the bar is.
 func _strip(x0: float, x1: float, left: Color, right: Color) -> void:
 	var tex = Art.tex("hud_gauge")
 	var tw = float(tex.get_width())
@@ -114,7 +140,6 @@ func _strip(x0: float, x1: float, left: Color, right: Color) -> void:
 			PoolVector2Array([Vector2(uv[0], 0), Vector2(uv[1], 0), Vector2(uv[1], 1), Vector2(uv[0], 1)]), tex)
 
 
-# From one share of the bar to another, counted from its full end.
 func _share(from: float, to: float, left: Color, right: Color) -> void:
 	var w = size.x
 	if from_left:
@@ -123,8 +148,6 @@ func _share(from: float, to: float, left: Color, right: Color) -> void:
 		_strip(round(w * (1.0 - to)), round(w * (1.0 - from)), left, right)
 
 
-# The super meter, as Strive's Tension gauge: a see-through strip with no frame. Strive's
-# line at the half is left out: a level is spent whole here, and its number is beside it.
 func _draw_tension() -> void:
 	_strip(0.0, size.x, TENSION_BACK, TENSION_BACK)
 	_share(0.0, _value, highlight, color)
@@ -134,12 +157,11 @@ func _draw_strive() -> void:
 	if tension:
 		_draw_tension()
 		return
-	# The gauge art has its corner pixels cut, so what is behind it steps round them too.
 	var w = size.x
 	var h = size.y
 	for row in [Rect2(1, -1, w - 2, 1), Rect2(0, 0, w, 1), Rect2(-1, 1, w + 2, h - 2), Rect2(0, h - 1, w, 1), Rect2(1, h, w - 2, 1)]:
 		draw_rect(row, _back)
-	if _frame != FRAME:  # a warning: low health
+	if _frame != FRAME:
 		for side in [Rect2(1, -1, w - 2, 1), Rect2(1, h, w - 2, 1), Rect2(-1, 1, 1, h - 2), Rect2(w, 1, 1, h - 2),
 				Rect2(0, 0, 1, 1), Rect2(w - 1, 0, 1, 1), Rect2(0, h - 1, 1, 1), Rect2(w - 1, h - 1, 1, 1)]:
 			draw_rect(side, _frame)
@@ -149,8 +171,9 @@ func _draw_strive() -> void:
 	if _predicted >= 0.0 and _predicted < _value:
 		var tone = Color(0.77, 0.09, 0.16, 0.6)
 		_share(_predicted, _value, tone, tone)
+	_draw_over()
 	_draw_sections()
-	if notch > 0.0 and notch < 1.0 and _value < 1.0:  # the big BURST covers it when full
+	if notch > 0.0 and notch < 1.0 and _value < 1.0:
 		var nx = round(size.x * (notch if from_left else 1.0 - notch))
 		draw_rect(Rect2(nx, -1, 1, size.y + 2), NOTCH)
 
@@ -161,7 +184,6 @@ func _draw() -> void:
 		return
 	var w = size.x
 	var h = size.y
-	# Hollow 1px perimeter frame so the translucent EMPTY track lets the stage show through
 	_slab(-2, w + 2, -2, -1, _frame)
 	_slab(-2, w + 2, h + 1, h + 2, _frame)
 	_slab(-2, -1, -1, h + 1, _frame)
@@ -177,6 +199,7 @@ func _draw() -> void:
 		_slab(0, x, 1, 3, hi_c)
 		if _predicted >= 0.0 and _predicted < _value:
 			_slab(round(w * _predicted), x, 0, h, Color(0.77, 0.09, 0.16, 0.6))
+		_draw_over()
 		_draw_sections()
 		if notch > 0.0 and notch < 1.0:
 			var nx = round(w * notch)
@@ -190,6 +213,7 @@ func _draw() -> void:
 	_slab(x, w, 1, 3, hi_c)
 	if _predicted >= 0.0 and _predicted < _value:
 		_slab(x, round(w * (1.0 - _predicted)), 0, h, Color(0.77, 0.09, 0.16, 0.6))
+	_draw_over()
 	_draw_sections()
 	if notch > 0.0 and notch < 1.0:
 		var nx = round(w * (1.0 - notch))

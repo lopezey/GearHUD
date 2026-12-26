@@ -1,6 +1,4 @@
 extends Node
-# The only file that reads the match. It turns it into a plain dictionary for Hud.gd
-# and tidies the vanilla HUD out of the way. It never changes the match itself.
 
 signal intro_called(line)
 signal intro_cut_short
@@ -15,48 +13,32 @@ const HUD = preload("res://GearHUD/hud/Hud.tscn")
 const OwnBars = preload("res://GearHUD/OwnBars.gd")
 const ComboStage = preload("res://GearHUD/hud/ComboStage.gd")
 
-# Vanilla pieces this HUD replaces, per player (%d). Faded instead of hidden, because
-# the game keeps updating them and reads their visibility.
 const REPLACED = [
 	"%%P%dHealthBar", "%%P%dBurstMeter", "%%P%dUsername", "%%P%dAirMovementLabel", "%%P%dComboCounter",
 	"%%P%dFeintDisplay", "%%P%dCounterLabel", "%%P%dSuperContainer", "%%ActiveP%dSuperContainer", "%%ActiveP%dNumSupers",
 ]
-# Of those, the ones that make way for call-outs instead of the bars at the top.
 const CALLS = ["%%P%dComboCounter", "%%P%dCounterLabel"]
-# These two carry labels that are still needed, so only their own text is faded.
 const CANCEL_TEXT = {1: "HudLayer/HudLayer/FeintDisplay/Label", 2: "HudLayer/HudLayer/FeintDisplay/Label2"}
-# What a health bar looks like when no fighter has touched it.
 const PLAIN_FRAME = {1: preload("res://ui/healthbar2.png"), 2: preload("res://ui/healthbar_p2_2.png")}
 const PLAIN_PARTS = ["HealthBarTrail", "GhostHealthBar", "HpCount",
-	"HealthAmount", "LethalIndicator", "P1HH", "P2HH"]  # what other mods add to every match
-# Vanilla labels that stay, moved out from under the new pieces.
+	"HealthAmount", "LethalIndicator", "P1HH", "P2HH"]
 const MOVED = {
 	"%AdvantageLabel": Vector2(0, -7), "%BlockAdvantageLabel": Vector2(0, -7),
 	"%NeutralLabel": Vector2(0, 42),
 }
-# And these make way for the combo number, whoever draws the bars.
 const MOVED_FOR_COMBO = {
 	"%P1AdvantageLabel": Vector2(60, 44), "%P1SadnessLabel": Vector2(60, 44), "%P1BraceLabel": Vector2(60, 44), "%P1GuardBreakLabel": Vector2(60, 44),
 	"%P2AdvantageLabel": Vector2(-60, 44), "%P2SadnessLabel": Vector2(-60, 44), "%P2BraceLabel": Vector2(-60, 44), "%P2GuardBreakLabel": Vector2(-60, 44),
 }
-# What a fighter keeps beside the health bars, such as Cowboy's bullets. It is drawn over
-# this HUD, so it moves in from where the pop-ups land.
 const EXTRAS = "%ActivePlayerInfoContainer"
 const EXTRAS_INSET = 104.0
-# Ranked Utilities and Quality Of Life write each player's sadness under the portrait, where
-# this HUD's ring would cut into it.
 const SADNESS = {"P%dSadness": 3.0, "P%dSDNSS": 3.0}
-# The DI wheel and per-fighter toggles hang into the slot the super bars use.
 const WHEELS = "TopRow/Panel/TopRowDataContainer"
 const WHEEL_LIFT = Vector2(0, -9)
 const LAST_MOVE_Y = 80.0
 const MOVE_DROP = 14
 const PORTRAIT_CENTER = Vector2(52, 34)
 
-# For other mods. `enabled` is the whole match HUD. `bars` is only the part at the top, for a
-# mod that draws its own there: pop-ups, combo counter, intro and voices stay on without it.
-# `look` picks the bars' look over Mod Options: 0 leaves it alone, 1 pixel, 2 Strive.
-# `clear_y` is how far down the other mod's own pieces reach near the edges.
 var enabled = true setget set_enabled
 var bars = true setget set_bars
 var look = 0
@@ -70,7 +52,7 @@ var _hud_layer = null
 var _fades = {}
 var _applied = false
 var _applied_bars = false
-var _custom = {1: false, 2: false}  # sides left to a fighter that brings its own HUD
+var _custom = {1: false, 2: false}
 var _needs_snap = true
 var _game = null
 var _tick = -1
@@ -86,14 +68,14 @@ var _portraits = {}
 var _menus = MenuSkin.new()
 var _info = TurnInfo.new()
 var _intro = null
-var _intro_hold = false  # a replay is waiting for the full intro
+var _intro_hold = false
 var _intro_turn = null
 var _intro_for = null
 var _pending_start = false
 var _last_alpha = {}
 var _bottom_rest = 0.0
 var _super_top = false
-var _names = {}  # looked up once a match
+var _names = {}
 
 
 func start(new_main) -> void:
@@ -126,7 +108,6 @@ func start(new_main) -> void:
 		_nodes["cc_dmg%d" % side] = cc.get_node_or_null("P%dDmgLabel" % side) if cc != null else null
 	_hud_layer = main.get_node("%HudLayer")
 	_hud = HUD.instance()
-	# First child of the vanilla HUD root: drawn under the portraits, hidden by F1.
 	var root = _hud_layer.get_node("HudLayer")
 	root.add_child(_hud)
 	root.move_child(_hud, 0)
@@ -152,17 +133,12 @@ func set_bars(on: bool) -> void:
 	_apply()
 
 
-# Whether anything of this HUD shows, and whether its bars do.
 func active() -> bool:
 	return enabled and (bars or bool(_option("callouts_with_styles", true)))
 
 
 func bars_on() -> bool:
 	return enabled and bars
-
-
-func has_strive() -> bool:
-	return Art.available()
 
 
 func _apply() -> void:
@@ -235,8 +211,6 @@ func _fade_side(side: int, fade: bool) -> void:
 	_fade(CANCEL_TEXT[side], "self_modulate", fade and bars_on())
 
 
-# Some modded fighters reskin or replace their own side of the HUD. Leave that side
-# exactly as they made it.
 func _has_own_hud(side: int) -> bool:
 	var bar = main.get_node("%%P%dHealthBar" % side)
 	if not main.get_node("%%P%dPortrait" % side).visible or bar.texture_over != PLAIN_FRAME[side]:
@@ -272,7 +246,6 @@ func _shift(node, by: Vector2) -> void:
 		node.margin_bottom += by.y
 
 
-# The running match, or null when there is none.
 func current_game():
 	var game = _hud_layer.game
 	if is_instance_valid(game) and is_instance_valid(game.get_player(1)) and is_instance_valid(game.get_player(2)):
@@ -280,7 +253,6 @@ func current_game():
 	return null
 
 
-# Where full-screen pieces go: over the HUD, and hidden along with it.
 func hud_root():
 	return _hud.get_parent()
 
@@ -302,7 +274,7 @@ func clear_small_counter(side: int) -> void:
 
 
 func _exit_tree() -> void:
-	Art.CACHE.clear()  # let go of fonts and textures while the renderer is still up
+	Art.CACHE.clear()
 	if is_instance_valid(_select_skin):
 		_select_skin.clear()
 		_select_skin = null
@@ -312,9 +284,11 @@ func _exit_tree() -> void:
 
 func _update_select():
 	var css = main.get_node_or_null("%CharacterSelect") if is_instance_valid(main) else null
-	# Not tied to `enabled`: other mods switch the match HUD off to show their own.
 	if css != null and css.is_visible_in_tree() and css.searchBar != null and _option("character_select",true):
 		var style = int(_option("character_select_style", 0))
+		var slanted = style == 3
+		if slanted:
+			style = 0
 		var strive = _strive_font()
 		if not is_instance_valid(_select_skin):
 			for child in css.get_children():
@@ -330,6 +304,11 @@ func _update_select():
 			_select_skin.clear()
 			_select_skin = SelectSkin.new()
 			_select_skin.setup(css, style, strive)
+		var names = bool(_option("portrait_names", true))
+		if _select_skin.slanted != slanted or _select_skin.names != names:
+			_select_skin.slanted = slanted
+			_select_skin.names = names
+			_select_skin.update()
 		_select_skin.refresh()
 	elif is_instance_valid(_select_skin):
 		_select_skin.clear()
@@ -339,7 +318,7 @@ func _update_select():
 func _process(delta: float) -> void:
 	_update_select()
 	if active() != _applied:
-		_apply()  # the menu option changed
+		_apply()
 	var game = current_game()
 	var ready = active() and game != null
 	_hud.visible = ready
@@ -357,7 +336,6 @@ func _process(delta: float) -> void:
 			_game = null
 		_needs_snap = true
 		return
-	# Match start, undo and replay seeks jump: skip the animations.
 	var seeking = _replays.resimulating
 	var new_match = game != _game
 	if new_match:
@@ -390,20 +368,16 @@ func _process(delta: float) -> void:
 			_sync_portrait(side)
 		else:
 			_restore_portrait(side)
-	# Some fighters slide the vanilla bars off the top for cutscenes. Go with them.
 	var away = clamp(_nodes["hp1"].rect_position.y, -100, 0)
 	var vw = _hud.get_viewport_rect().size.x
 	_hud.rect_position = Vector2(round(max(0.0, (vw - 640.0) * 0.5)), round(away))
 	_hud.modulate.a = clamp(1.0 + away / 80.0, 0.0, 1.0)
-	# The bottom of the HUD leaves downwards. Undo the slide above for the pieces that sit there.
 	var bottom_away = clamp(_nodes["bottom"].margin_bottom - _bottom_rest, 0, 120) - round(away)
 	var cs_mode = int(_option("combo_scale", 0))
-	# 0 always, 1 also in a replay with the HUD hidden, 2 in replays only, hidden HUD or not
 	var combo_show = int(_option("combo_show", 0))
 	var allow_scale = cs_mode == 0 or (cs_mode == 1 and _replays.playback)
 	var exact = _exact()
 	var state = {"ticks": min(game.get_ticks_left(), game.time), "combo_style": _combo_style(), "combo_scale": allow_scale, "combo_words": bool(_option("combo_words", true)), "strive_font": _strive_font(), "strive_art": _strive_art(), "super_top": _super_top, "bottom_away": round(bottom_away), 1: _read(game, 1, exact), 2: _read(game, 2, exact)}
-	# Watching a replay, or the match is over: no action buttons to sit on.
 	var no_buttons = state[1].panel_top < 0 and state[2].panel_top < 0
 	state.watching = no_buttons and ((_replays.playback and not _replays.resimulating) or game.game_finished)
 	state.floor_y = min(340.0, _nodes["opt_bar"].rect_global_position.y - 2)
@@ -413,8 +387,6 @@ func _process(delta: float) -> void:
 	_needs_snap = false
 
 
-# The counters live in the match. A new match, an undo or a replay brings a new pair. With the
-# HUD hidden (F1), a replay can still show them.
 func _update_combo(game, state: Dictionary, combo_show: int) -> void:
 	if not is_instance_valid(_combo) or _combo.get_parent() != game:
 		_combo = ComboStage.new()
@@ -428,8 +400,6 @@ func _update_combo(game, state: Dictionary, combo_show: int) -> void:
 	_combo.show_state(state, [_strive_font(), _strive_art()], on, _needs_snap)
 
 
-# 0 bottom, 1 under the health bar, 2 wherever the base game has its own meter: under the
-# health bar while playing, at the bottom while a replay runs.
 func _super_on_top() -> bool:
 	var place = int(_option("super_position", 0))
 	if place != 2:
@@ -444,7 +414,6 @@ func _lower_sadness(on: bool) -> void:
 			var label = _nodes["p%d" % side].get_node_or_null(part % side)
 			if label != null and label.has_meta("gear_lowered") != on:
 				if on:
-					# Ranked Utilities writes over Quality Of Life's when both are there.
 					var by = SADNESS[part]
 					if part == "P%dSadness" and _nodes["p%d" % side].has_node("P%dSDNSS" % side):
 						by += 14
@@ -455,8 +424,6 @@ func _lower_sadness(on: bool) -> void:
 					label.remove_meta("gear_lowered")
 
 
-# Pop-ups keep clear of the sadness, and this health bar draws Quality Of Life's sections itself:
-# that mod's are one picture made for the game's own bars, and cut across the text and the burst.
 func _tidy_notes(side: int, on: bool) -> void:
 	var foot = 0.0
 	for part in SADNESS:
@@ -464,15 +431,12 @@ func _tidy_notes(side: int, on: bool) -> void:
 		if on and label != null and label.visible:
 			foot = max(foot, label.rect_global_position.y + label.rect_size.y - _hud.rect_position.y)
 	_hud.notes_y[side] = foot
-	# That mod counts its two pictures from the other side.
 	var lines = main.get_node_or_null("HudLayer/HudLayer/HPD/P%dLNS" % (3 - side))
 	if lines != null:
 		lines.modulate.a = 0.0 if on else 1.0
 	_hud.get_node("P%d/Health" % side).set_sections(6 if on and lines != null and lines.is_visible_in_tree() else 0)
 
 
-# Which exact numbers to write on the bars: health, super, burst. It goes by what Quality Of
-# Life and Ranked Utilities are set to show, since this HUD covers theirs.
 func _exact() -> Array:
 	var qol = _page_values("QOL")
 	var ranked = _page_values("RankedUtilities")
@@ -483,7 +447,6 @@ func _exact() -> Array:
 		by_qol and bool(qol.get("burst_label", true)), 1 if plain else 10]
 
 
-# Another mod's page in Mod Options, empty without the mod.
 func _page_values(key: String) -> Dictionary:
 	if not is_instance_valid(_mod_options) or _mod_options.menu == null or not _mod_options.menu.menus.has(key):
 		return {}
@@ -496,8 +459,6 @@ func _restore_portrait(side):
 
 
 func _sync_portrait(side: int) -> void:
-	# Leave the game's portrait alone, including oversized art and effects
-	# extending beyond the ring. Only replace a portrait a fighter has hidden.
 	var original = _nodes["p%d" % side]
 	var missing = not original.visible or original.modulate.a == 0 or original.self_modulate.a == 0
 	if not missing or original.texture == null:
@@ -519,7 +480,6 @@ func _sync_portrait(side: int) -> void:
 		copy.texture = original.texture
 	if copy.material != original.material:
 		copy.material = original.material
-	# The sadness labels hang off the portrait, so they went with it.
 	for part in SADNESS:
 		var key = part % side
 		var label = original.get_node_or_null(key)
@@ -545,10 +505,20 @@ func _sync_portrait(side: int) -> void:
 		twin.modulate = label.modulate * tint
 
 
+func _hp_text(hp: int, full: int, hurts: int, numbers: bool, by: int) -> String:
+	if hurts > 0:
+		return ("%d " % (hp * by) if numbers else "") + "-%d" % (hurts * by)
+	return "%d / %d" % [hp * by, full * by] if numbers else ""
+
+
+func _health_share(f, full: float) -> float:
+	return max(f.get_visual_hp(), 0) / full if f.hp <= full else f.hp / full
+
+
 func _read(game, side: int, exact: Array) -> Dictionary:
 	var f = game.get_player(side)
 	var full = float(max(1, _get(f, "MAX_HEALTH", 1)))
-	var hp = max(f.get_visual_hp(), 0) / full
+	var hp = _health_share(f, full)
 	var name_label = _nodes["u%d" % side]
 	var buttons = _nodes["b%d" % side]
 	var panel_top = -1.0
@@ -561,14 +531,16 @@ func _read(game, side: int, exact: Array) -> Dictionary:
 	var burst_full = int(_get(f, "MAX_BURST_METER", 1))
 	var super_full = int(_get(f, "MAX_SUPER_METER", 1))
 	var burst_ready = _get(f, "bursts_available", 0) > 0
-	# The Lethal Indicator mod blinks its own picture on the bar this HUD covers.
 	var blinker = _nodes["hp%d" % side].get_node_or_null("P%dLethalIndicator" % side)
+	var theirs = blinker != null and int(_option("lethal_from", 1)) == 1
 	var predicted = -1.0
 	var lethal = false
+	var hurts = 0
 	if is_instance_valid(game.ghost_game) and is_instance_valid(game.ghost_game.get_player(side)):
 		var ghost = game.ghost_game.get_player(side)
-		predicted = max(ghost.get_visual_hp(), 0) / full
-		# Real health, not the length of the bar: 1 HP left looks empty and is not a kill.
+		predicted = _health_share(ghost, full)
+		if not game.game_finished and _option("predicted_damage", true):
+			hurts = int(max(0, f.hp - max(ghost.hp, 0)))
 		lethal = _get(ghost, "hp", 1) <= 0 and _get(f, "hp", 0) > 0 and not game.game_finished and bool(_option("lethal", true))
 	return {
 		"char_name": _character_name(game, side, name_label.text),
@@ -578,10 +550,11 @@ func _read(game, side: int, exact: Array) -> Dictionary:
 		"trail": max(hp, _get(f, "trail_hp", 0) / full),
 		"predicted": predicted,
 		"lethal": lethal,
-		"lethal_mod": blinker != null,
-		"lethal_icon": blinker.texture if blinker != null and blinker.visible else null,
+		"lethal_theirs": theirs,
+		"lethal_icon": blinker.texture if theirs and blinker.visible and _option("lethal", true) else null,
+		"hurts": hurts > 0,
 		"armor": 1 if f.has_armor() else (2 if f.has_projectile_armor() else 0),
-		"hp_text": "%d / %d" % [max(f.hp, 0) * exact[3], full * exact[3]] if exact[0] or _global.show_health_count else "",
+		"hp_text": _hp_text(int(max(f.hp, 0)), int(full), hurts, exact[0] or _global.show_health_count, exact[3]),
 		"super_text": "%d / %d" % [_get(f, "super_meter", 0), super_full] if exact[1] else "",
 		"burst_text": "%d / %d" % [_get(f, "burst_meter", 0), burst_full] if exact[2] and not burst_ready else "",
 		"burst": _get(f, "burst_meter", 0) / float(max(1, burst_full)),
@@ -601,7 +574,6 @@ func _read(game, side: int, exact: Array) -> Dictionary:
 	}
 
 
-# Modded fighters may lack or rename a property.
 func _get(object, property: String, default):
 	var value = object.get(property) if is_instance_valid(object) else null
 	return default if value == null else value
@@ -660,7 +632,6 @@ func _combo_style() -> int:
 	return int(_option("combo_style", 1))
 
 
-# Only the real match-start signal arms an intro. Undo rebuilds Game without it.
 func _request_start() -> void:
 	_pending_start = active() and bool(_option("round_start", true))
 
@@ -684,7 +655,6 @@ func _stop_intro() -> void:
 	_intro = null
 
 
-# Spectators and network catch-up also use replay playback. They get no intro.
 func _local_replay(game) -> bool:
 	if not _replays.playback or _replays.resimulating or not game.singleplayer or game.spectating or game.started_multiplayer:
 		return false
@@ -699,9 +669,6 @@ func _update_intro(game, new_match, seeking) -> void:
 		_pending_start = false
 		_stop_intro()
 		return
-	# Only a replay that was just opened gets an intro, never the restarts after it. The full one
-	# holds the first recorded move until it is over. The short one is LET'S ROCK! over the half
-	# second the game itself pauses for.
 	var local_replay = _local_replay(game)
 	var replay_intro = int(_option("replay_intro", 0))
 	var no_intro = local_replay and (_replays.replaying_ingame or replay_intro == 2)
@@ -719,11 +686,9 @@ func _update_intro(game, new_match, seeking) -> void:
 		_intro.art = _strive_art()
 		_intro.brief = local_replay and replay_intro == 1
 		_intro.setup(_character_name(game, 1, "P1"), _character_name(game, 2, "P2"))
-		# Entrances can slide the bars offscreen. Keep the overlay on the HUD root.
 		_hud.get_parent().add_child(_intro)
 		_intro_turn = null
 		if local_replay and not _intro.brief:
-			# Any entrance runs on, up to the first recorded move.
 			for side in [1, 2]:
 				for tick in _replays.frames[side]:
 					if _intro_turn == null or tick < _intro_turn:
@@ -738,7 +703,7 @@ func _update_intro(game, new_match, seeking) -> void:
 	if _replays.playback:
 		if not local_replay:
 			_stop_intro()
-		elif _intro_hold != _global.frame_advance:  # paused or resumed by hand: leave it so
+		elif _intro_hold != _global.frame_advance:
 			_intro_hold = false
 			_stop_intro()
 		elif _intro_turn != null and not _intro_hold and game.game_started and game.current_tick + 1 >= _intro_turn:
@@ -771,7 +736,6 @@ func _advantage(path, on):
 
 
 func _update_turn_ui() -> void:
-	# UILayer updates modulate every frame for BUSY, NEUTRAL and combo text.
 	_fade("%NeutralLabel", "self_modulate", is_instance_valid(_intro))
 	_info.set_strive(_strive_font())
 	_info.set_art(_strive_art())

@@ -1,9 +1,9 @@
 extends "res://SoupModOptions/ModOptions.gd"
-# Adds a "Gear HUD" page to the game's Mod Options menu.
 
 const Art = preload("res://GearHUD/Art.gd")
 const OwnBars = preload("res://GearHUD/OwnBars.gd")
 const Section = preload("res://GearHUD/Section.gd")
+const OrderedMenu = preload("res://GearHUD/OrderedMenu.gd")
 const LookPreset = preload("res://GearHUD/LookPreset.gd")
 
 
@@ -16,16 +16,22 @@ func _ready():
 		page.add_child(preset)
 		preset.setup(page)
 
-	page.add_string_single(Section.KEY, "").visible = false  # filled in by the headings
+	page.add_string_single(Section.KEY, "").visible = false
 	Section.new().setup(page, "hdr_screens", "Screens & Compatibility")
 	page.add_bool("character_select", "Character select screen", true)
-	var cs_style = page.add_dropdown_menu("character_select_style", "Character select style", 0)
+	var cs_style = page._create_generic(OrderedMenu, "character_select_style", "Character select style", 0)
+	cs_style.order = [0, 3, 1, 2, 4]
+	page._add_to_list("character_select_style", cs_style)
+	cs_style.connect("option_changed", page, "option_changed")
 	cs_style.add_item("Strive")
+	cs_style.add_item("Strive (Alt)")
 	cs_style.add_item("GGXX Wheel")
 	cs_style.add_item("Xrd Rev 2")
+	cs_style.add_item("Ultimax")
+	page.add_bool("portrait_names", "Names on character select portraits", true)
 	page.add_bool("callouts_with_styles", "Keep callouts with other HUD styles", true)
 	page.add_bool("restore_fighter_hud", "Restore all custom fighter health bars", false)
-	page.add_string_single(OwnBars.KEY, "").visible = false  # filled in by the list below
+	page.add_string_single(OwnBars.KEY, "").visible = false
 	var picker = OwnBars.new()
 	picker.page = page
 	page.get_node("OptionList").add_child(picker)
@@ -58,7 +64,7 @@ func _ready():
 	counter_size.add_item("Always small")
 	page.add_bool("counter_zoom", "Zoom and freeze on big counters (replays only)", true)
 	var flash = page.add_number_slider("counter_flash", "COUNTER! flash brightness (%)", 100, {"min_value": 0, "max_value": 100})
-	flash.slider.scrollable = false  # the wheel scrolls the page, even over the slider
+	flash.slider.scrollable = false
 	page.add_bool("ko", "KO (SLASH!)", true)
 	var ko_delay = page.add_number_slider("ko_delay", "KO (SLASH!) delay (seconds)", 0,
 		{"min_value": 0, "max_value": 3, "step": 0.1, "rounded": false})
@@ -76,7 +82,12 @@ func _ready():
 	super_position.add_item("Bottom of screen")
 	super_position.add_item("Under health bar")
 	super_position.add_item("Same as the base game")
+	page.add_bool("predicted_damage", "Damage number in the move preview", true)
 	page.add_bool("lethal", "LETHAL! warning on predicted kills", true)
+	if ResourceLoader.exists("res://lethalindicator/LethalIndicator.tscn"):
+		var lethal_from = page.add_dropdown_menu("lethal_from", "LETHAL! style", 1)
+		lethal_from.add_item("Gear HUD")
+		lethal_from.add_item("Lethal Indicator mod")
 	var combo_show = page.add_dropdown_menu("combo_show", "Show combo counter", 0)
 	combo_show.add_item("Always")
 	combo_show.add_item("Always + replays with HUD off")

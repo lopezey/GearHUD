@@ -1,6 +1,4 @@
 extends Reference
-# Applies reversible Strive themes to the in-match Pause Menu, Post-Match overlay,
-# Replay Controls, In-Match Chat Box, and Online Undo dialog.
 
 const INK = Color("0b0c10")
 const BONE = Color("f4f1e8")
@@ -127,7 +125,6 @@ func apply(main, font) -> void:
 	var menu_t = _menu_theme(6, 2)
 	var primary_t = _primary_button_theme()
 
-	# 1. Pause Menu (Esc)
 	var pause = main.get_node_or_null("UILayer/GameUI/PausePanel")
 	if pause != null:
 		_save_and_set(pause, "theme", menu_t)
@@ -135,7 +132,6 @@ func apply(main, font) -> void:
 		if resume != null:
 			_save_and_set(resume, "theme", primary_t)
 
-	# 2. Post-Match Overlay (Rematch / Quit)
 	var post = main.get_node_or_null("UILayer/PostGameButtons")
 	if post != null:
 		_save_and_set(post, "theme", menu_t)
@@ -143,10 +139,8 @@ func apply(main, font) -> void:
 		if rematch != null:
 			_save_and_set(rematch, "theme", primary_t)
 
-	# 3. Replay Controls window
 	_style_window(main.get_node_or_null("UILayer/ReplayControls"), menu_t, 5, 4)
 
-	# 4. In-Match Chat Box
 	var chat = main.get_node_or_null("UILayer/ChatWindow")
 	if chat != null:
 		_style_window(chat, menu_t, 4, 3)
@@ -158,7 +152,6 @@ func apply(main, font) -> void:
 		if send != null:
 			_save_and_set(send, "theme", primary_t)
 
-	# 5. Online Undo request dialog
 	var undo_req = main.get_node_or_null("UILayer/ResimRequestScreen/RequestUndoPanel")
 	if undo_req != null:
 		_save_and_set(undo_req, "theme", menu_t)

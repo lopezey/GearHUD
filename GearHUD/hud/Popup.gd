@@ -1,6 +1,4 @@
 extends Node2D
-# Every callout lands in the same spot: near its player's edge, between the health bar
-# and the combo number, which leaves room for it. Holds are in real seconds.
 const KINDS = {
 	"super": ["SUPER!", 1.4, Color("d8388a"), Color("ff8fd0")],
 	"burst": ["BURST!", 1.2, Color("d99b00"), Color("1d8df5")],
@@ -22,14 +20,14 @@ var art = false
 var _logo: Sprite = null
 var _brush: Sprite = null
 var _initial: Label = null
-var faded_at = null  # where REVERSAL goes in the Strive look. ComboStage draws it, behind the fighters
+var faded_at = null
 var _kind = ""
 var _tween: SceneTreeTween
 
 
 func _ready() -> void:
 	visible = false
-	z_index = 10  # over big combo numbers, and the extras some fighters keep up there
+	z_index = 10
 
 
 func show_kind(kind: String, below := 0.0, text_override: String = "", tag: String = "", style := 0) -> void:
@@ -43,7 +41,6 @@ func show_kind(kind: String, below := 0.0, text_override: String = "", tag: Stri
 	var big = not compact and kind in ["super", "burst", "parry", "punish", "reversal"]
 	var font = small_font if big and small_font.get_string_size(title).x <= MAX_WIDTH else tag_font
 	var ink = Color("ffd657") if not compact else Color("f4f1e8")
-	# `below` is the foot of a side COUNTER that is still up.
 	var y = max(TOP, below) + (12.0 if not tag.empty() else 0.0)
 	var width = _place($Word, title, font, Color("c9d0d6") if kind == "whiff" else ink, y)
 	var logo = art and kind == "burst" and not compact
@@ -51,7 +48,7 @@ func show_kind(kind: String, below := 0.0, text_override: String = "", tag: Stri
 	$Word.visible = not logo and not faded
 	if faded:
 		var plain = Art.tex("reversal").get_width()
-		faded_at = Vector2(588 - plain if flip else 52, y + 24)  # Strive's own spot, in from the edge
+		faded_at = Vector2(588 - plain if flip else 52, y + 24)
 	var tall = art and kind == "punish" and not compact
 	if tall:
 		width = _capital("P", "UNISH", y)
@@ -67,7 +64,6 @@ func show_kind(kind: String, below := 0.0, text_override: String = "", tag: Stri
 		elif tall:
 			Art.banner(_stroke(), "punish", _initial.rect_position.x, width, 24, foot, flip)
 		else:
-			# Under a tag the lower half is the whole word.
 			if $Tag.visible:
 				width = max(width, $Tag.get_minimum_size().x * $Tag.rect_scale.x)
 			Art.banner(_stroke(), "word" if $Tag.visible or font == small_font else "line", 628 - width if flip else 9.0, width, 6, foot - (1 if font == small_font else 3), flip)
@@ -90,7 +86,6 @@ func show_kind(kind: String, below := 0.0, text_override: String = "", tag: Stri
 	_tween.tween_callback(self, "hide")
 
 
-# Gold, with an oversized first letter, like the small COUNTER.
 func _capital(first: String, rest: String, y: float) -> float:
 	if _initial == null:
 		_initial = Label.new()
@@ -107,7 +102,6 @@ func _capital(first: String, rest: String, y: float) -> float:
 		labels[i].rect_scale.x = 1
 		labels[i].rect_size = Vector2.ZERO
 	_initial.rect_position = Vector2(round(x), y - 4)
-	# Strive's first letter hangs a little under the line of the others.
 	$Word.rect_position = Vector2(round(x + widths[0]), round(y - 5 + fonts[0].get_ascent() - fonts[1].get_ascent()))
 	_initial.visible = true
 	return widths[0] + widths[1]
@@ -122,7 +116,6 @@ func _stroke() -> Sprite:
 	return _brush
 
 
-# The BURST lettering from Strive, in place of the typed word.
 func _show_logo(y: float) -> void:
 	if _logo == null:
 		_logo = Art.sprite("burst_big")

@@ -1,7 +1,4 @@
 extends "res://SoupModOptions/OptionTypes/ModOptionObject.gd"
-# The list of modded characters in Mod Options. A ticked character keeps the health bar it
-# brings, whatever the setting above it says. The ticks are saved as one hidden text option,
-# so a character that is not installed right now keeps its tick.
 
 const KEY = "own_bars"
 
@@ -11,10 +8,9 @@ var _hint: Label
 var _rows: VBoxContainer
 var _empty: Label
 var _search: LineEdit
-var _titles = {}  # character name -> name on the character select
+var _titles = {}
 
 
-# `saved` is a JSON list of character names, as shown on the character select.
 static func names(saved) -> Array:
 	var list = parse_json(saved) if saved is String and saved != "" else null
 	return list if list is Array else []
@@ -26,7 +22,7 @@ static func has(saved, character: String) -> bool:
 
 func _init() -> void:
 	internal_name = "own_bars_picker"
-	ignore = true  # not a setting itself
+	ignore = true
 
 
 func _build() -> void:
@@ -35,7 +31,6 @@ func _build() -> void:
 	_toggle = CheckButton.new()
 	_toggle.mouse_filter = MOUSE_FILTER_PASS
 	_toggle.connect("toggled", self, "_open")
-	# It only folds the list, so it must not look like an on/off setting.
 	var blank = ImageTexture.new()
 	for icon in ["on", "off", "on_disabled", "off_disabled"]:
 		_toggle.add_icon_override(icon, blank)
@@ -87,7 +82,6 @@ func fill() -> void:
 	var shared = get_node_or_null("/root/Global")
 	if css != null and css.get("name_to_index") is Dictionary:
 		for raw in css.name_to_index:
-			# The character select can show a different name than the match does.
 			var name = str(shared.character_display_name(raw)).strip_edges()
 			var index = css.name_to_index[raw]
 			var entry = css.charList[index] if index < css.charList.size() else []
@@ -113,7 +107,6 @@ func fill() -> void:
 	_count()
 
 
-# Matches either name a character goes by.
 func _filter(text: String) -> void:
 	text = text.strip_edges()
 	var shown = 0
