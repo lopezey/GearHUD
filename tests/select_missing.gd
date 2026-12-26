@@ -31,7 +31,7 @@ func run():
 		css.singleplayer = not online
 		net.player1_chars = all if online else []
 		net.player2_chars = some if online else []
-		for style in ([0, 1, 2] if page != null else [0]):
+		for style in ([0, 1, 2, 3, 4] if page != null else [0]):
 			if page != null:
 				page.set_option("character_select_style", style)
 				page.refresh_values()

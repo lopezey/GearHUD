@@ -1,5 +1,4 @@
 extends Node2D
-# Coordinates are local to Side. Its negative scale mirrors P2, except for text.
 const AIR = preload("res://ui/HUD/air_movement.png")
 const CANCEL = preload("res://ui/HUD/feint.png")
 const Art = preload("res://GearHUD/Art.gd")
@@ -50,13 +49,12 @@ func _place(label: Label, center: int) -> void:
 	label.rect_size = Vector2.ZERO
 	var size = label.get_minimum_size()
 	var direction = -1 if mirrored else 1
-	if font != _pixel_font:  # the wider Strive captions need a gap between them
+	if font != _pixel_font:
 		center += -1 if center == AIR_X else 1
 	label.rect_scale.x = direction
 	label.rect_position = Vector2(center - direction * floor(size.x / 2), 31 + round((_pixel_font.get_height() - size.y) * 0.5))
 
 
-# A negative air_bar means separate charges instead of a fuel gauge.
 func show_counts(cancels: int, cancels_max: int, air: int, air_max: int, air_bar: float) -> void:
 	var now = [cancels, cancels_max, air, air_max, air_bar]
 	if now != _now:
@@ -91,7 +89,6 @@ func _charges(icon: Texture, left: int, slots: int, center: int) -> void:
 		draw_string(font, Vector2(start + icon.get_width() + 2, 4), text)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		return
-	# Omit the tapered ends when the icons need the entire width.
 	if slots < 4:
 		_wings(center, int(ceil(slots * STEP / 2.0)) + 1)
 	var start_x = center - floor(STEP * (slots - 1) / 2.0)

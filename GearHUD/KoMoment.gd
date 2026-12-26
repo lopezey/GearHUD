@@ -1,9 +1,4 @@
 extends Node2D
-# Guilty Gear Strive-style KO (SLASH! / PERFECT / DRAW / TIME'S UP). The word and paint
-# sit in the match behind the fighters. The red lines, winner tag and dimmed edges sit
-# over the HUD, in a second node (`frame`) that lives on the HUD layer. TIME'S UP is laid
-# out differently, as in Strive: the whole screen dims behind an upright word and rings.
-# SLASH! is too: one steep red line, the winner running down it.
 
 const Art = preload("res://GearHUD/Art.gd")
 const CutShader = preload("res://GearHUD/cut.gdshader")
@@ -14,47 +9,43 @@ const SLAM_TIME = 0.08
 const CUT_AT = 0.18
 const START_SCALE = 1.45
 const CENTER = Vector2(325, 170)
-const RISE = 0.17          # everything climbs to the right by this much; matches bake_art.py
+const RISE = 0.17
 const LEAN = -0.19
-const LINE_TOP = 118.0     # where the red lines meet the left edge of the screen
+const LINE_TOP = 118.0
 const LINE_BOTTOM = 322.0
 const TAG_HEIGHT = 24.0
-const MAX_WIDTH = 510.0    # widest a typed-out word may get
-const SLASH_WIDTH = 446.0  # and SLASH!, to fill the same space as the Strive art
+const MAX_WIDTH = 510.0
+const SLASH_WIDTH = 446.0
 const RED = Color("d81b2a")
 const BONE = Color("f4f1e8")
 const TIME_CENTER = Vector2(320, 180)
-# SLASH! as measured from Strive, scaled to 640x360.
 const SLASH_CENTER = Vector2(331, 174)
 const SLASH_PAINT = Vector2(498, 158)
 const SLASH_LINE = [Vector2(524, 0), Vector2(602, 360)]
 const ZAP_FRAME = 0.034
-# The word's middle (x), width and height on each 1/60 s from WORD_AT: it lands big, then
-# tall, then wide, then settles.
 const WORD_AT = 0.067
 const WORD_STEPS = [[661, 0.9, 0.94], [489, 0.9, 0.94], [422, 1.1, 1.0], [364, 1.46, 1.14],
 	[348, 1.02, 1.5], [334, 1.18, 0.74], [330, 1.03, 1.0], [325, 0.98, 0.91], [327, 0.99, 0.97]]
-const LINE_FULL = 0.1      # the line is drawn out from its middle, then the paint lands
+const LINE_FULL = 0.1
 const SLASH_IN = 0.4
-const SLASH_LEAVES = 1.77  # done before the replay takes over, two seconds after the hit
+const SLASH_LEAVES = 1.77
 const SLASH_OUT = 0.1
 const ZAP_COLORS = [Color("128f88"), Color("e81c5a")]
 const ART = {"SLASH!": "ko_slash", "PERFECT": "ko_perfect", "DRAW": "ko_draw"}
 
-var strive = false         # the Guilty Gear typeface
-var art = false            # the Guilty Gear words, paint and rings
-var hud_root = null        # set before adding to the match
+var strive = false
+var art = false
+var hud_root = null
 var frame = Node2D.new()
 var word_text = ""
 var tag_text = ""
-var swept = false          # SLASH! has come and gone
+var swept = false
 
-# Visual shake must not consume the match's random sequence.
 var _shake_rng = RandomNumberGenerator.new()
 var _tween: SceneTreeTween
 var _active = false
-var _dressed = null  # which look the paint and lightning are in
-var _warmup = 3  # frames spent drawing the letters invisibly
+var _dressed = null
+var _warmup = 3
 var _paint = Sprite.new()
 var _word = Node2D.new()
 var _base = Sprite.new()
@@ -78,7 +69,7 @@ var _slash_tag = Label.new()
 var _slash_line = Line2D.new()
 var _slash_tag_at = Vector2.ZERO
 var _slash_zaps = []
-var _shades = [ShaderMaterial.new(), ShaderMaterial.new()]  # the word, its cut pieces
+var _shades = [ShaderMaterial.new(), ShaderMaterial.new()]
 var _center = CENTER
 
 
@@ -102,7 +93,6 @@ func _ready() -> void:
 	_paint.position = CENTER
 	_paint.modulate = Art.PINK
 	_paint.visible = false
-	# Decode the art or draw the big letters now, almost invisibly, while the match loads.
 	art = art and Art.available()
 	_load_art()
 	if not art:
@@ -190,14 +180,11 @@ func _build_slash() -> void:
 	_slash.add_child(_slash_line)
 
 
-# Lightning flattens out, a red line is drawn, and the word flies in behind it: letters
-# only ever show on the line's left. Later the line sweeps back and wipes it all away.
 func _play_slash(tag: String) -> void:
 	_slash_tag.add_font_override("font", Art.font(strive, 32 if strive else 27))
 	_slash_tag.text = tag
 	_slash_tag.rect_size = Vector2.ZERO
 	var down = (SLASH_LINE[1] - SLASH_LINE[0]).normalized()
-	# Label corners turn with it: its top edge ends up on the right, its foot by the line.
 	_slash_tag_at = SLASH_LINE[0] + down * 98.0 + down.rotated(-PI * 0.5) * (_slash_tag.get_minimum_size().y + 5.0)
 	_word.modulate = Color.white
 	_cut.modulate = Art.PINK
@@ -218,7 +205,6 @@ func _slash_in(t: float) -> void:
 	var step = int(floor((t - WORD_AT) * 60.0 + 0.01))
 	_word.visible = step >= 0
 	var pose = WORD_STEPS[step] if step >= 0 and step < WORD_STEPS.size() else [SLASH_CENTER.x, 1.0, 1.0]
-	# Stretched along its own climb, so it never tips over.
 	_word.transform = Transform2D(Vector2(pose[1], (pose[2] - pose[1]) * RISE), Vector2(0, pose[2]),
 		Vector2(pose[0], SLASH_CENTER.y - (pose[0] - SLASH_CENTER.x) * RISE))
 	var full = t >= LINE_FULL
@@ -232,7 +218,6 @@ func _slash_in(t: float) -> void:
 	_slash_line.points = PoolVector2Array([middle - arm, middle + arm])
 	_slash_side.visible = full
 	_slash_dim.material.set_shader_param("amount", clamp((t - LINE_FULL) / 0.05 + 0.5, 0.0, 1.0))
-	# Who won slides down the line from above the screen.
 	var down = (SLASH_LINE[1] - SLASH_LINE[0]).normalized()
 	_slash_tag.rect_position = _slash_tag_at - down * 260.0 * (1.0 - _ease_out((t - LINE_FULL) / 0.18))
 	_wipe(0.0)
@@ -254,7 +239,6 @@ func _slash_done() -> void:
 		part.visible = false
 
 
-# Hides the letters past the red line, `x` being how far the line has moved.
 func _wipe(x: float) -> void:
 	var back = _word.transform.affine_inverse()
 	var top = back.xform(SLASH_LINE[0] + Vector2(x, 0))
@@ -263,7 +247,6 @@ func _wipe(x: float) -> void:
 		shade.set_shader_param("line_at", top)
 		shade.set_shader_param("line_out", Vector2(along.y, -along.x))
 	if _typed.visible:
-		# The same line, as the typed letters see it.
 		var half = _halves[0]
 		var turn = (_word.transform * _typed.transform * half.get_transform()).affine_inverse()
 		top = turn.xform(SLASH_LINE[0] + Vector2(x, 0))
@@ -311,7 +294,6 @@ func _build_time() -> void:
 		label.add_color_override("font_color", Color.white)
 
 
-# Who won still shows, small, under the word.
 func _play_time(tag: String) -> void:
 	for part in [_time_art] + _time_rings:
 		part.visible = art
@@ -348,7 +330,6 @@ func _line_y(x: float, start: float) -> float:
 	return start - x * RISE
 
 
-# `winner`: 1, 2, or 0 (draw).
 func play(winner: int, text: String = "SLASH!", tag: String = "") -> void:
 	stop()
 	_active = true
@@ -405,7 +386,6 @@ func play(winner: int, text: String = "SLASH!", tag: String = "") -> void:
 	_tween.tween_method(self, "_shake", 1.0, 0.0, CUT_AT - SLAM_TIME)
 	_tween.parallel().tween_property(_paint, "modulate:a", 1.0, 0.03)
 	_tween.parallel().tween_property(_paint, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	# The cut: pieces flash pink and jolt, the lines sweep across, the edges fall away.
 	_tween.tween_property(_cut, "modulate", Art.PINK, 0.03)
 	_tween.parallel().tween_method(self, "_jolt", 1.0, 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_tween.parallel().tween_method(self, "_set_gap", 0.0, 3.5, 0.04)
@@ -439,7 +419,6 @@ func _process(_delta: float) -> void:
 		_follow_camera()
 
 
-# Cancel the camera, so the word stays put on screen while living behind the fighters.
 func _follow_camera() -> void:
 	var viewport = get_viewport()
 	var side = Vector2(round(max(0.0, (viewport.get_visible_rect().size.x - 640.0) * 0.5)), 0)
@@ -447,8 +426,6 @@ func _follow_camera() -> void:
 	frame.position = side
 
 
-# SLASH!, PERFECT and DRAW have their own art. Anything else, and every word in the
-# game look, is typed out and tilted to match.
 func _set_word(text: String) -> void:
 	word_text = text
 	var file = ART.get(text, "") if art else ""
@@ -487,7 +464,6 @@ func _set_tag(winner: int, text: String) -> void:
 	var font = Art.font(strive, 20 if strive else 18, 0 if strive else 2)
 	var size = font.get_string_size(text)
 	var width = size.x + 44.0
-	# Player 1 and draws hang on the top line at the left, player 2 under the bottom line at the right.
 	var right = winner == 2
 	var y = LINE_BOTTOM if right else LINE_TOP - TAG_HEIGHT
 	var x0 = 640.0 - width if right else -400.0

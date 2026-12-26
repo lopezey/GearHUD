@@ -68,9 +68,19 @@ func run():
 		seen[1] = seen[1] or hud._icons[2].visible
 	check("lethal %s" % [seen], seen == [not theirs, theirs])
 	yield(shot("lethal_bar"), "completed")
+	# With their mod there is a choice, and theirs is the pick to begin with.
+	check("a choice only with their mod", page.nodes.has("lethal_from") == theirs)
+	if theirs:
+		opt("lethal_from", 0)
+		yield(sec(0.4), "timeout")
+		check("ours instead", hud._lethal[2].visible and not hud._icons[2].visible)
+		yield(shot("lethal_ours"), "completed")
+		opt("lethal_from", 1)
+		yield(sec(0.4), "timeout")
+		check("theirs again", not hud._lethal[2].visible)
 	opt("lethal", false)
 	yield(sec(0.2), "timeout")
-	check("lethal off", not hud._lethal[2].visible)
+	check("lethal off", not hud._lethal[2].visible and not hud._icons[2].visible)
 	game.p2.hp = 1000
 	yield(turn("Wait", null, "Wait", null), "completed")
 	main.game.undo()

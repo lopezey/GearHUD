@@ -1,7 +1,4 @@
 extends Node2D
-# The small COUNTER for lighter hits: gold letters with an oversized C, under the health
-# bar of whoever landed the hit. It lands with a flash and stays up over the combo
-# number, as in Strive. Big hits get the full-screen word in CounterMoment.gd.
 
 const GOLD = Color("f2b52c")
 const STRIVE_GOLD = Color("ffc541")
@@ -12,7 +9,7 @@ const SLAM = 1.7
 const Art = preload("res://GearHUD/Art.gd")
 
 var flip = false
-var drop = 0.0  # lower, to clear bars that reach further down
+var drop = 0.0
 var _tween: SceneTreeTween
 var _letters = []
 var _bottom = 0.0
@@ -24,7 +21,7 @@ var _art = false
 
 func _init() -> void:
 	visible = false
-	z_index = 11  # over the combo number and other pop-ups
+	z_index = 11
 	_brush.visible = false
 	add_child(_brush)
 	for text in ["C", "OUNTER"]:
@@ -40,7 +37,6 @@ func set_strive(on: bool) -> void:
 	_lay_out()
 
 
-# In the Strive look: a thin brown edge, letters set close, and paint behind their feet.
 func set_art(on: bool) -> void:
 	_art = on
 	_brush.visible = on
@@ -60,7 +56,6 @@ func _lay_out() -> void:
 		widths[0] -= 3
 	var x = 640.0 - EDGE - widths[0] - widths[1] if flip else EDGE
 	_letters[0].rect_position = Vector2(round(x), TOP)
-	# Both sizes stand on the same line.
 	_letters[1].rect_position = Vector2(round(x + widths[0]), round(TOP + fonts[0].get_ascent() - fonts[1].get_ascent()))
 	_bottom = TOP + fonts[0].get_height()
 	_wide = widths[0] + widths[1]
@@ -87,7 +82,6 @@ func play(strength := 1.0) -> void:
 	_fade_out()
 
 
-# Grows out of the corner by the screen's edge.
 func _slam(size: float) -> void:
 	scale = Vector2.ONE * size
 	var corner = Vector2(640.0 - EDGE if flip else EDGE, TOP)

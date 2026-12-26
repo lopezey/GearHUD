@@ -1,16 +1,11 @@
 extends Node2D
-# Oversized hit counter in two switchable styles (Mod Options -> Combo counter style):
-#   0 = Classic: game's hand-drawn numbers with slashed red/yellow bands
-#   1 = Strive: translucent game combo sprites scaling from compact (2) to colossal (99),
-#       backed by 7 slantedcentered waveform bars (middle bar #4 taller & cream-gold),
-#       with "Beat" stamping across the bottom when the combo finishes.
 
 const RED = Color("c4182a")
 const YELLOW = Color("ffd415")
 const TOP = 98.0
 const DIGIT = 60.0
-const BEAT_SIZE = Vector2(98, 40)  # the "Beat" art, before it grows with the number
-const DIGIT_GAP = 2.0  # between Strive numerals, times their scale
+const BEAT_SIZE = Vector2(98, 40)
+const DIGIT_GAP = 2.0
 const HEAT = [[0, Color.white], [8, Color("ffe96b")], [15, Color("ffbb3d")]]
 const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
 	"thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
@@ -135,7 +130,6 @@ func _process(delta: float) -> void:
 	_update_visualizer()
 
 
-# The final count stamps "Beat" in Strive mode, swells for a moment, then fades out.
 func _finish() -> void:
 	_stop([_leave])
 	if _style == 1 and is_instance_valid(_beat_node):
@@ -230,14 +224,6 @@ func _layout_classic(new_number: bool) -> void:
 		$Bands.add_child(p)
 
 
-# Strive style:
-# - Translucent game combo sprites growing from compact (sc=1.85 at 2 hits) up to
-#   colossal arena-spanning (sc=6.2 at 70-99+ hits), tucked behind the HUD bars.
-# - 7 parallel `\` slanted waveform bars arranged horizontally along a centerline
-#   across the lower-middle of the digits, expanding symmetrically up-left & down-right,
-#   with middle bar #4 noticeably taller & warm cream-gold and 3 coral-red bars each side.
-# - Fixed compact spelled-out word on the upper shoulder (hidden on 36+ hits like Strive),
-#   and big black-with-gold-outline "Beat" stamping across the bottom when the combo ends.
 func _layout_strive(new_number: bool) -> void:
 	var text = str(_hits)
 	var growth = pow(clamp(float(_hits - 2) / 65.0, 0.0, 1.0), 0.68) if _allow_scale else 0.0
@@ -247,7 +233,6 @@ func _layout_strive(new_number: bool) -> void:
 	var digit_w = 29.0 * sc
 	var nwide = digit_w * text.length()
 	var nhigh = 38.0 * sc
-	# The Strive numerals vary in width. Each can have its name cut into it.
 	var art = []
 	if _strive_art:
 		nwide = -DIGIT_GAP * sc
@@ -256,7 +241,7 @@ func _layout_strive(new_number: bool) -> void:
 			art.append(t)
 			nwide += t.get_width() * nhigh / t.get_height() + DIGIT_GAP * sc
 	var margin = lerp(32.0, 14.0, growth)
-	var top_y = lerp(100.0, 30.0, growth)  # small numbers leave room for the pop-ups above
+	var top_y = lerp(100.0, 30.0, growth)
 
 	$Word.visible = false
 	$Damage.visible = true
@@ -265,7 +250,6 @@ func _layout_strive(new_number: bool) -> void:
 	$Damage.rect_size = Vector2.ZERO
 	var dsz = $Damage.get_minimum_size()
 	var dmg_y = min(top_y + nhigh + 4.0, 194.0)
-	# Beside the game's DI wheel, not behind it.
 	var dmg_margin = margin
 	if dmg_y + dsz.y > 172.0:
 		dmg_margin = 76.0
@@ -304,7 +288,6 @@ func _layout_strive(new_number: bool) -> void:
 			pen += digit_w
 		$Digits.add_child(s)
 
-	# "Beat" label: reuses one cached 36px font and scales cleanly (zero mid-hit font rebuilds).
 	_beat_scale = lerp(0.75, 1.75, growth)
 	var bsz = BEAT_SIZE
 	if _strive_art:
@@ -326,8 +309,6 @@ func _layout_strive(new_number: bool) -> void:
 	_beat_node.rect_position = Vector2(-bsz.x * 0.5, nhigh * 0.5 - bsz.y * _beat_scale * 0.65)
 	$Digits.add_child(_beat_node)
 
-	# 7 parallel `\` slanted waveform bars built once as unit quads and animated via Transform2D
-	# (zero per-frame PoolVector2Array allocation or polygon re-triangulation).
 	var axis_y = top_y + nhigh * 0.66
 	var span = max(nwide * 1.08, 76.0)
 	var step = span / 7.0
@@ -358,7 +339,6 @@ func _layout_strive(new_number: bool) -> void:
 
 
 func _update_visualizer() -> void:
-	# Tilt `\` from top-left to bottom-right (~32 deg off vertical -> dx = dy * 0.62), mirrored for P2.
 	var tilt = -0.62 if flip else 0.62
 	var kick = 1.0 + _pulse * 0.42
 	for b in _vis_bars:

@@ -1,9 +1,8 @@
 extends Control
-# Draws whatever Adapter.gd hands it. Knows nothing about the match itself.
 
 const YELLOW = [Color("ffd415"), Color("fff23a")]
-const ORANGE = [Color("ff8a1c"), Color("ffb347")]     # at 30% health or less
-const DANGER_A = [Color("e82632"), Color("ff8066")]   # low-HP danger pulse
+const ORANGE = [Color("ff8a1c"), Color("ffb347")]
+const DANGER_A = [Color("e82632"), Color("ff8066")]
 const DANGER_B = [Color("ff6e1c"), Color("ffc25c")]
 const ARMOR = [Color("a9c4d6"), Color("e6f3fb")]
 const SHOT_ARMOR = [Color("a98be0"), Color("d8c4ff")]
@@ -12,7 +11,6 @@ const BLUE_CHARGING = [Color("1b4a78"), Color("25649f")]
 const TENSION_LOW = [Color("9e2458"), Color("d95588")]
 const TENSION_READY = [Color("e02460"), Color("ff7ca8")]
 const TENSION_MAX = [Color("ff9e1b"), Color("fff266")]
-# With HUD art set to Strive: [at the clock, at the outer edge]
 const STRIVE_HEALTH = [Color("f28e86"), Color("f7e3c4")]
 const STRIVE_BURST = [Color("2394ee"), Color("1767b4")]
 const STRIVE_BURST_CHARGING = [Color("a89e10"), Color("a89e10")]
@@ -28,22 +26,17 @@ const CLOCK_FACE = Color("231c1a")
 const CLOCK_NINJA = Color("3d3733")
 const NINJA = preload("res://characters/stickman/sprites/idle.png")
 const SUPER_BOTTOM = 274.0
-# Keep the level texture and the meter clear of the raised category tips.
 const ACTION_CLEARANCE = 17.0
-# Flush under the burst bar, like the base game: same width, sharing its bottom edge and
-# carrying on its slant. The last move drops below it.
-# The Strive look: dim until a level is stored, then Strive's cream to yellow.
 const STRIVE_TENSION_LOW = [Color("b8761f"), Color("d9b878")]
 const STRIVE_TENSION_READY = [Color("f7c32e"), Color("fff6d2")]
 const STRIVE_TENSION_MAX = [Color("ff8a1f"), Color("ffe98a")]
 const SUPER_TOP = Vector2(193, 44)
 const SUPER_TOP_WIDTH = 81.0
-# Strive's straight bars all end level with the health bar.
 const STRIVE_SUPER_TOP = Vector2(201, 42)
 const BURST_AT = Vector2(197, 31)
 const STRIVE_BURST_AT = Vector2(201, 30)
 const LETHAL_TONES = [Color.white, Color("ffd415")]
-const TRAIL_SPEED = 1.0  # share of the bar per second
+const TRAIL_SPEED = 1.0
 const LEVEL_TEX = [
 	preload("res://ui/SuperLevels/super_level1.png"),
 	preload("res://ui/SuperLevels/super_level2.png"),
@@ -58,10 +51,12 @@ const LEVEL_TEX = [
 ]
 const SMUDGE_SHADER = preload("res://GearHUD/hud/NameSmudge.gdshader")
 const NAME_WIDTH = 114.0
+const HURT = Color("ff9a9a")
+const EXTRA = [[Color("2fbf71"), Color("9af5bd")], [Color("8e5bea"), Color("d2b8ff")], [Color("e06a1c"), Color("ffc487")]]
 const BAR_NAME_SHADER = preload("res://GearHUD/hud/BarName.gdshader")
 
 const Art = preload("res://GearHUD/Art.gd")
-const SMALL_CLEAR = 60.0  # what the small COUNTER already leaves room for
+const SMALL_CLEAR = 60.0
 const SmallCounter = preload("res://GearHUD/hud/SmallCounter.gd")
 
 var _trail = {1: 1.0, 2: 1.0}
@@ -75,8 +70,8 @@ var _strive = null
 var _strive_art = null
 var _backings = []
 var _bars = true
-var clear_y = 0.0  # pop-ups start below this, when another mod draws the bars
-var notes_y = {1: 0.0, 2: 0.0}  # and below what other mods write under the portraits
+var clear_y = 0.0
+var notes_y = {1: 0.0, 2: 0.0}
 var _super_bottom = SUPER_BOTTOM
 var _super_y = SUPER_BOTTOM - ACTION_CLEARANCE
 var _super_top = false
@@ -85,11 +80,11 @@ var _super_home = {}
 var _lethal = {}
 var _small = {}
 var _burst_logos = {}
-var _burst_words = {}  # shown while it fills up
-var _icons = {}  # the Lethal Indicator mod's own picture
-var _numbers = {}  # exact super and burst
+var _burst_words = {}
+var _icons = {}
+var _numbers = {}
 var _pulse_t = 0.0
-var _parts = {}  # what _show_player touches every frame
+var _parts = {}
 
 
 func _ready() -> void:
@@ -106,8 +101,6 @@ func _ready() -> void:
 		var icons = get_node("P%d/Icons" % side)
 		icons.setup(side == 2, $Ticks.get_font("font"))
 		var lbl = get_node("Name%d" % side)
-		# Keep the bar behind the stock portrait, but draw its text and
-		# charge indicators above artwork that extends beyond the ring.
 		icons.z_index = 1
 		VisualServer.canvas_item_set_z_index(lbl.get_canvas_item(), 1)
 		var mat = ShaderMaterial.new()
@@ -140,7 +133,6 @@ func _ready() -> void:
 		add_child(_small[side])
 
 
-# Sits on the end of the health bar nearest the clock, where the last of the health is.
 func _lethal_label(side: int) -> Label:
 	var label = Label.new()
 	label.name = "Lethal%d" % side
@@ -155,7 +147,6 @@ func _lethal_label(side: int) -> Label:
 	return label
 
 
-# An exact number for the middle of a bar. It hangs off a node that sits on the bar.
 func _number_label() -> Label:
 	var spot = Node2D.new()
 	add_child(spot)
@@ -178,14 +169,11 @@ func _show_number(label: Label, text: String, at: Vector2) -> void:
 		label.get_parent().position = at
 
 
-# With HUD art set to Strive: black Guilty Gear silhouettes, placed as in Strive: a crest whose ring is the clock, a
-# torn strip hanging under each burst bar, and a gear and wing around each portrait.
-# Player 2's half is the same node mirrored.
 func _add_backings() -> void:
 	var clock = Art.sprite("hud_clock", Vector2(218, -38))
 	clock.centered = false
 	add_child(clock)
-	move_child(clock, 0)  # under the bars, so its spikes never cut across them
+	move_child(clock, 0)
 	_backings.append(clock)
 	for side in [1, 2]:
 		var half = get_node("P%d" % side)
@@ -195,7 +183,6 @@ func _add_backings() -> void:
 			half.add_child(s)
 			half.move_child(s, 0)
 			_backings.append(s)
-		# The logo sits on the clock end of the bar, and is never mirrored.
 		var logo = Art.sprite("burst_small")
 		logo.centered = false
 		logo.position = Vector2(284 - logo.texture.get_width() if side == 1 else 356, 27)
@@ -213,8 +200,7 @@ func _set_art(on: bool) -> void:
 	for piece in _backings:
 		piece.visible = on
 	if not _backings.empty():
-		_backings[0].visible = on and _bars  # the clock's
-	# The game look has its own plain spikes around the clock and portraits.
+		_backings[0].visible = on and _bars
 	for part in $Clock.get_children():
 		if part.name.begins_with("Thorn"):
 			part.visible = not on
@@ -227,11 +213,10 @@ func _set_art(on: bool) -> void:
 		burst.position = STRIVE_BURST_AT if on else BURST_AT
 		get_node("Popup%d" % side).art = on
 		_small[side].set_art(on)
-		_last_level[side] = -1  # the number has its own art
+		_last_level[side] = -1
 	_move_super()
 
 
-# Strive prints a faint G on its clock. Here it is the game's own ninja.
 func _paint_clock() -> void:
 	$Clock/Face.color = CLOCK_FACE
 	var ninja = Sprite.new()
@@ -244,7 +229,6 @@ func _paint_clock() -> void:
 	$Clock.add_child(ninja)
 
 
-# Every label follows the Text font setting.
 func _set_font(strive: bool) -> void:
 	if strive == _strive:
 		return
@@ -265,7 +249,6 @@ func _set_font(strive: bool) -> void:
 		_small[side].set_strive(strive)
 
 
-# Long names use the narrower letters.
 func _fit_name(side: int) -> void:
 	var label = get_node("Name%d" % side)
 	var strive = bool(_strive)
@@ -279,7 +262,6 @@ func _fit_name(side: int) -> void:
 	_last_name_sig[side] = null
 
 
-# The clock. Each player's half goes with show_side().
 func set_bars(on: bool) -> void:
 	_bars = on
 	for part in [$Clock, $Seconds, $Ticks]:
@@ -329,7 +311,6 @@ func show_state(state: Dictionary, snap: bool, delta: float) -> void:
 
 func _show_player(side: int, p: Dictionary, snap: bool, delta: float) -> void:
 	var s = _parts[side]
-	# The red section waits at the pre-combo value, then drains once the combo ends.
 	if snap or p.trail >= _trail[side]:
 		_trail[side] = p.trail
 	else:
@@ -343,9 +324,21 @@ func _show_player(side: int, p: Dictionary, snap: bool, delta: float) -> void:
 	if p.armor > 0:
 		tones = ARMOR if p.armor == 1 else SHOT_ARMOR
 	health.set_tones(tones[0], tones[1])
-	var hp_tone = tones[1] if _strive_art else tones[0]  # the shade under the name
+	var hp_tone = tones[1] if _strive_art else tones[0]
 	health.set_frame(FRAME_DEFAULT.linear_interpolate(Color("ff3848"), 0.45 + 0.45 * pulse) if danger else FRAME_DEFAULT)
 	health.show_values(p.hp, _trail[side], p.predicted)
+	var under = ceil(p.hp) - 1.0
+	if under >= 1.0:
+		health.show_over(p.hp - under, clamp(_trail[side] - under, 0.0, 1.0),
+			clamp(p.predicted - under, 0.0, 1.0) if p.predicted >= 0.0 else -1.0, EXTRA[int(under - 1) % EXTRA.size()])
+		if under >= 2.0:
+			health.set_tones(EXTRA[int(under - 2) % EXTRA.size()][0], EXTRA[int(under - 2) % EXTRA.size()][1])
+	else:
+		health.show_over()
+	var on_top = EXTRA[int(under - 1) % EXTRA.size()] if under >= 1.0 else null
+	var beneath = EXTRA[int(under - 2) % EXTRA.size()] if under >= 2.0 else (STRIVE_HEALTH if _strive_art else YELLOW)
+	if p.armor > 0 and under < 2.0:
+		beneath = tones
 	var ring_col = RING_DEFAULT.linear_interpolate(RING_DANGER, 0.5 + 0.45 * pulse) if danger else RING_DEFAULT
 	if s.PortraitRing.color != ring_col:
 		s.PortraitRing.color = ring_col
@@ -384,14 +377,16 @@ func _show_player(side: int, p: Dictionary, snap: bool, delta: float) -> void:
 	var hp_lbl = s.HpText
 	if hp_lbl.text != p.hp_text:
 		hp_lbl.text = p.hp_text
-	# The Lethal Indicator mod's picture takes the place of the word on the bar.
+	var hp_ink = HURT if p.hurts else BONE
+	if hp_lbl.get_color("font_color") != hp_ink:
+		hp_lbl.add_color_override("font_color", hp_ink)
 	var icon = _icons[side]
 	icon.visible = p.lethal_icon != null and _shown[side]
 	if icon.visible and icon.texture != p.lethal_icon:
 		icon.texture = p.lethal_icon
 		icon.rect_size = icon.texture.get_size()
 		icon.rect_position = Vector2(280 - icon.rect_size.x if side == 1 else 360, 23 - ceil(icon.rect_size.y * 0.5))
-	var on_bar = p.lethal and p.lethal_icon == null and not p.lethal_mod and _shown[side]
+	var on_bar = p.lethal and not p.lethal_theirs and _shown[side]
 	hp_lbl.visible = _shown[side] and not on_bar and not icon.visible
 	_lethal[side].visible = on_bar
 	var tone = LETHAL_TONES[int(_pulse_t * 5.0) % 2]
@@ -406,10 +401,13 @@ func _show_player(side: int, p: Dictionary, snap: bool, delta: float) -> void:
 	if nmat != null:
 		var edge_x = 58.0 + s.Health.size.x * (1.0 - clamp(p.hp, 0.0, 1.0)) + 1.5
 		var split = (edge_x - 78.0) if side == 1 else ((640.0 - edge_x) - 448.0)
-		var filled = Color(hp_tone.r * 0.44, hp_tone.g * 0.40, hp_tone.b * 0.34, 0.84)
-		if _strive:  # as in Strive, a soft darker shade of the bar
-			filled = Color(hp_tone.r * 0.66, hp_tone.g * 0.60, hp_tone.b * 0.5, 1.0)
+		var filled = _name_shade(hp_tone)
 		var empty = p.name_color if p.name_color != null else BONE
+		if on_top != null:
+			var gone = s.Health.size.x * (1.0 - (p.hp - under))
+			split = split + gone if side == 1 else split - gone
+			filled = _name_shade(on_top[1 if _strive_art else 0])
+			empty = _name_shade(beneath[1 if _strive_art else 0])
 		var sig = [split, filled, empty]
 		if sig != _last_name_sig[side]:
 			_last_name_sig[side] = sig
@@ -431,6 +429,12 @@ func _show_player(side: int, p: Dictionary, snap: bool, delta: float) -> void:
 	_show_number(_numbers[side].burst, p.burst_text if _shown[side] and p.burst_enabled else "", Vector2(middle if side == 1 else 640 - middle, s.Burst.position.y))
 
 
+func _name_shade(tone: Color) -> Color:
+	if _strive:
+		return Color(tone.r * 0.66, tone.g * 0.60, tone.b * 0.5, 1.0)
+	return Color(tone.r * 0.44, tone.g * 0.40, tone.b * 0.34, 0.84)
+
+
 func _super_at() -> Vector2:
 	return STRIVE_SUPER_TOP if _strive_art else SUPER_TOP
 
@@ -447,8 +451,6 @@ func _move_super() -> void:
 		level.rect_position.x = home[2] if not _super_top else (x if side == 1 else 640 - x - level.rect_size.x)
 
 
-# Super holds still above the spot where the action buttons appear, even while a turn
-# plays out. Only a replay, where there are no buttons, sends it to the bottom.
 func _place_super(state: Dictionary, snap: bool, delta: float) -> void:
 	for side in [1, 2]:
 		if state[side].panel_top >= 0:
@@ -466,7 +468,6 @@ func new_match() -> void:
 		get_node("Popup%d" % side).clear()
 
 
-# kind: "super", "burst", "parry", "punish", "reversal", "whiff" or "cancel"
 func popup(side: int, kind: String, text: String = "", tag: String = "", style := 0) -> void:
 	get_node("Popup%d" % side).show_kind(kind, max(max(clear_y, notes_y[side]), _small[side].bottom_y()), text, tag, style)
 

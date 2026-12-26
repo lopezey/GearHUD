@@ -1,5 +1,4 @@
 extends Node2D
-# Mirror the game's displayed move and advantage values, including replay text.
 const Art = preload("res://GearHUD/Art.gd")
 const BONE = Color("f4f1e8")
 const INK = Color("0b0c10")
@@ -28,14 +27,12 @@ func set_strive(on: bool) -> void:
 		update()
 
 
-# Strive's faint banner behind the feet of the letters, in place of the slanted plate.
 func set_art(on: bool) -> void:
 	if on != _painted:
 		_painted = on
 		update()
 
 
-# The played move sits below the super meter when that is under the burst bar.
 func set_drop(y) -> void:
 	if y != _drop:
 		_drop = y

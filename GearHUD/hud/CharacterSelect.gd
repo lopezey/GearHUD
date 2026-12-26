@@ -1,9 +1,8 @@
 extends Node2D
-# Paint over the game's own buttons. The loader, search, network availability,
-# styles and selection callbacks still belong to CharacterSelect.
 const BG = preload("res://GearHUD/hud/SelectBanner.gdshader")
 const Art = preload("res://GearHUD/Art.gd")
 const Alt = preload("res://GearHUD/hud/SelectAlt.gd")
+const Ultimax = preload("res://GearHUD/hud/SelectUltimax.gd")
 const INK = Color("0b0c10")
 const BONE = Color("f4f1e8")
 const RED = Color("c4182a")
@@ -14,8 +13,8 @@ const ICE = Color("9fe0ff")
 const P1_WING = Color("221c38")
 const P2_WING = Color("38141c")
 const COUNT = 24
-const CARD = 72  # width of a roster card
-const GONE = Color(0.45, 0.46, 0.52, 0.65)  # the portrait of a fighter the other player lacks
+const CARD = 72
+const GONE = Color(0.45, 0.46, 0.52, 0.65)
 const HALF = CARD / 2
 var css
 var art
@@ -23,11 +22,16 @@ var search
 var page = 0
 var pages = 1
 var cards = []
+var _spots = []
+var _cuts = {}
+var _rounds = {}
+var _shorts = {}
 var _saved = {}
 var _bounds = preload("res://GearHUD/hud/PortraitBounds.gd").new()
 var strive = true
-var _small  # the game's own controls keep this font
+var _small
 var _label
+var _bare
 var _large
 var _banner_small
 var _banner_large
@@ -37,10 +41,13 @@ const FILTERS = ["all","favorites","base","modded"]
 const WIDTHS = [42,78,48,63]
 var _last_search = ""
 var _other = false
-var _change = null  # click a side to change its pick, unless YourOnlySelect does that
+var _change = null
 var _rules = preload("res://GearHUD/hud/MatchRules.gd").new()
 var style = 0
+var names = true
+var slanted = false
 var _alt = null
+var _behind = null
 var _sides = []
 var _layout = []
 var _popup_themes = []
@@ -101,8 +108,6 @@ func _font(size, outline = -1):
 	f.outline_color = INK
 	return Art.small(strive, f)
 
-# A place is kept as margins. The screen can have no size while it opens or closes, and a
-# position put back then ends up half a screen away once it gets one.
 func _save(n, key):
 	if key in ["rect_position", "rect_size"]:
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
@@ -151,12 +156,18 @@ func setup(owner_css, sel_style = 0, strive_font = true):
 		css.move_child(self, css.scroll_container.get_index()+1)
 	_small = preload("res://ui/default_font.tres")
 	_label = Art.small(strive, _small)
+	_bare = _label.duplicate()
+	_bare.outline_size = 0
 	_large = _font(18)
 	_banner_small = _font(9, 0)
 	_banner_large = _font(18, 0)
 	_popup_themes = [_popup_theme(P1_COLOR, P1_WING), _popup_theme(P2_COLOR, P2_WING), _popup_theme(RED, Color("380f18"))]
 	if style > 0:
-		_alt = Alt.new()
+		_alt = Ultimax.new() if style == 4 else Alt.new()
+		if _alt.has_method("backdrop"):
+			_behind = _alt.backdrop()
+			css.add_child(_behind)
+			css.move_child(_behind, art.get_index())
 		_alt.setup(self, style)
 	for i in [0,1]:
 		var display = css.get_node("%%P%dDisplay" % (i+1))
@@ -167,7 +178,7 @@ func setup(owner_css, sel_style = 0, strive_font = true):
 		var bg = offset.get_node("BackgroundPivot/Control/Background"+s)
 		var mat = ShaderMaterial.new()
 		mat.shader = BG
-		var center = Vector2(22 if i == 0 else -22, -12) if style > 0 else Vector2(36 if i == 0 else -36,-94)
+		var center = _alt.centers[i] if style > 0 else Vector2(36 if i == 0 else -36,-94)
 		var local = offset.get_global_transform().xform(center)
 		mat.set_shader_param("center", bg.get_global_transform().affine_inverse().xform(local))
 		mat.set_shader_param("panel", bg.rect_size)
@@ -204,10 +215,10 @@ func setup(owner_css, sel_style = 0, strive_font = true):
 	_apply_value(css.scroll_container,"follow_focus",false)
 	_apply_value(css.scroll_container,"modulate",Color(1,1,1,0))
 	if style == 1:
-		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,292,144,56,56,""],
+		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,292,_alt.middle-28,56,56,""],
 			[css.go_button,264,332,112,25,"GO"]]
 	elif style == 2:
-		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,298,158,44,44,""],
+		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,295,_alt.middle-25,50,50,""],
 			[css.go_button,264,332,112,25,"GO"]]
 	else:
 		_layout = [[css.quit_button,9,338,56,16,"QUIT"],[search.random_button,147,338,81,16,"RANDOM"],
@@ -253,8 +264,20 @@ func setup(owner_css, sel_style = 0, strive_font = true):
 			tbody.set_stylebox("panel", "PanelContainer", _box(INK, null, 0, 0, 0, 0, 8, 8))
 			_apply_value(body, "theme", tbody)
 	_rules.setup(css,self)
+	for box in _roster_boxes():
+		box.connect("sort_children",self,"_put_back")
+
+func _roster_boxes():
+	return [css.bttContainer,css.bttContainer.get_parent(),css.scroll_container] if css.bttContainer.get_parent() != css.scroll_container else [css.bttContainer,css.scroll_container]
 
 func clear():
+	if is_instance_valid(css):
+		for box in _roster_boxes():
+			if box.is_connected("sort_children",self,"_put_back"):
+				box.disconnect("sort_children",self,"_put_back")
+	if is_instance_valid(_behind):
+		_behind.get_parent().remove_child(_behind)
+		_behind.queue_free()
 	if is_instance_valid(_rules):
 		_rules.clear()
 	for id in _saved:
@@ -276,7 +299,6 @@ func clear():
 		get_parent().remove_child(self)
 	queue_free()
 
-# Keep YourOnlySelect in charge of filtering, favorites and persistence.
 func _filter_pick(index):
 	if css._filter != FILTERS[index]:
 		css._filter = FILTERS[index]
@@ -305,7 +327,7 @@ func _popup_open():
 
 func _input(event):
 	if event is InputEventMouseButton and event.pressed and is_visible_in_tree():
-		var hit_rect = Rect2(140,40,360,285) if style > 0 else Rect2(12,217,616,112)
+		var hit_rect = _alt.wheel_at if style > 0 else Rect2(12,217,616,112)
 		if not hit_rect.has_point(to_local(event.position)):
 			return
 		if style > 0 and not _rules.compact:
@@ -316,6 +338,108 @@ func _input(event):
 			_step(1 if event.button_index == BUTTON_WHEEL_DOWN else -1)
 			get_tree().set_input_as_handled()
 
+func _remember(book: Dictionary, key: int, value):
+	if book.size() > 500:
+		book.clear()
+	book[key] = value
+	return value
+
+func draw_face(tex, shape: PoolVector2Array, mid: Vector2, tint: Color) -> void:
+	var key = hash([tex.get_instance_id(),tex.get_size(),tex.region if tex is AtlasTexture else null,shape,mid])
+	_draw_cut(_cuts[key] if _cuts.has(key) else _remember(_cuts,key,_cut(tex,shape,mid,1.0)),tint)
+
+func _draw_cut(cut: Array, tint: Color) -> void:
+	var tints = PoolColorArray([tint])
+	for piece in cut[1]:
+		draw_polygon(piece[0],tints,piece[1],cut[0])
+
+func _cut(tex, shape: PoolVector2Array, mid: Vector2, by: float) -> Array:
+	var pieces = []
+	var size = tex.get_size()*by
+	var at = (mid-size*0.5).round()
+	var shift = Vector2.ZERO
+	var full = tex.get_size()
+	if tex is AtlasTexture and tex.atlas != null:
+		shift = tex.region.position-tex.margin.position
+		full = tex.atlas.get_size()
+		size = tex.region.size*by
+		at += tex.margin.position*by
+		shift += tex.margin.position
+		tex = tex.atlas
+	for piece in Geometry.intersect_polygons_2d(shape,
+			PoolVector2Array([at,at+Vector2(size.x,0),at+size,at+Vector2(0,size.y)])):
+		var uv = PoolVector2Array()
+		for p in piece:
+			uv.append(((p-at)/by+shift)/full)
+		pieces.append([piece,uv])
+	return [tex,pieces]
+
+func _draw_fitted(tex, shape: PoolVector2Array, tint: Color) -> void:
+	var key = hash([tex.get_instance_id(),shape,names])
+	_draw_cut(_cuts[key] if _cuts.has(key) else _remember(_cuts,key,_fit_card(tex,shape)),tint)
+
+func _fit_card(tex, shape: PoolVector2Array) -> Array:
+	var box = Rect2(shape[0],Vector2.ZERO)
+	for p in shape:
+		box = box.expand(p)
+	var width = ceil(box.size.x)
+	var plain = _bounds.face(tex,width)
+	if plain != null:
+		tex = plain
+	var used = _region(tex) if plain == null else Rect2(Vector2.ZERO,plain.get_size())
+	var by = _bounds.scale(tex,used,width,1.0)
+	var size = used.size*by
+	var spare = box.size.y-size.y
+	var scene = used.size.x > width*0.9 and used.size.x > used.size.y*1.1 and (plain == null or _bounds.head(plain) == null)
+	var drop = spare*0.5 if spare > 0.0 else spare*(0.4 if size.y > box.size.y*3.0 else 0.25) if scene else 0.0
+	var at = Vector2(box.position.x+(box.size.x-size.x)*0.5,box.position.y+drop).round()
+	if plain != null and used.size.x < width*0.75:
+		var lean = clamp(used.size.x*0.5-_bounds.middle(plain),-8.0,8.0)
+		at.x = round(at.x+lean)
+	elif plain != null and size.x > width and _bounds.head(plain) != null:
+		at.x = round(box.position.x+box.size.x*0.5-_bounds.head(plain).x*by)
+	if plain != null:
+		at = _bounds.to_heart(plain,_to_head(plain,at,size,box.grow_individual(0,0,0,-10) if names else box,by),size,box,by)
+	return _cut(tex,shape,at+(tex.get_size()*0.5-used.position)*by,by)
+
+func _to_head(plain, at: Vector2, size: Vector2, view: Rect2, by: float) -> Vector2:
+	var head = _bounds.head(plain)
+	if head != null:
+		if at.y+(head.y+(22.0 if head.y >= 10.0 else 16.0))*by > view.end.y:
+			at.y = round(max(view.position.y+2.0-head.y*by,view.end.y-size.y))
+		if abs(at.x+head.x*by-view.position.x-view.size.x*0.5) > view.size.x*0.3:
+			at.x = round(view.position.x+view.size.x*0.5-head.x*by)
+	return at
+
+func draw_head(tex, shape: PoolVector2Array, view: Rect2, tint: Color, near := 1.0) -> void:
+	var key = hash([tex.get_instance_id(),shape,view,near])
+	_draw_cut(_cuts[key] if _cuts.has(key) else _remember(_cuts,key,_fit_head(tex,shape,view,near)),tint)
+
+func _fit_head(tex, shape: PoolVector2Array, view: Rect2, near: float) -> Array:
+	var width = ceil(view.size.x*1.35)
+	var plain = _bounds.face(tex,width)
+	if plain != null:
+		tex = plain
+	var used = _region(tex) if plain == null else Rect2(Vector2.ZERO,plain.get_size())
+	var by = _bounds.scale(tex,used,width,near)
+	var size = used.size*by
+	var spare = view.size.y-size.y
+	var wide = used.size.x*by > view.size.x*1.2 and used.size.x > used.size.y*1.1
+	var middle = size.x*0.5
+	if plain != null and not wide:
+		middle = _bounds.middle(plain)*by
+	elif plain != null and _bounds.head(plain) != null:
+		middle = _bounds.head(plain).x*by
+	var drop = 0.0
+	if spare > 0.0:
+		drop = spare*0.5
+	elif wide and (plain == null or _bounds.head(plain) == null):
+		drop = spare*(0.4 if size.y > view.size.y*3.0 else 0.25)
+	var at = Vector2(view.position.x+view.size.x*0.5-middle,view.position.y+drop).round()
+	if plain != null:
+		at = _bounds.to_heart(plain,_to_head(plain,at,size,view,by),size,view,by)
+	return _cut(tex,shape,at+(tex.get_size()*0.5-used.position)*by,by)
+
 func _region(tex):
 	return _bounds.region(tex)
 
@@ -324,7 +448,6 @@ func _side(i):
 	var d = data[0]
 	var banner = data[1]
 	var bg = data[2]
-	# Keep the game's animated offset; tint default wings to YOMI P1 lavender / P2 coral-pink.
 	if bg.texture == art.default_background:
 		_apply_value(bg,"stretch_mode",TextureRect.STRETCH_SCALE)
 		_apply_value(bg,"material",data[3])
@@ -333,11 +456,18 @@ func _side(i):
 	elif _saved.has(bg.get_instance_id()):
 		bg.material = _saved_get(bg, "material", bg.material)
 		bg.stretch_mode = _saved_get(bg, "stretch_mode", bg.stretch_mode)
+	if _behind != null:
+		_behind.position.x = position.x
+		_fade(bg)
+		_fade(data[5])
+		var plain = bg.get_parent().get_node_or_null("ColorRect")
+		if plain != null:
+			_fade(plain)
 	if banner.texture != null:
 		var size = banner.texture.get_size()
 		var r = Rect2(Vector2.ZERO, size) if banner.texture is AnimatedTexture else _region(banner.texture)
-		var max_h = 178.0 if style > 0 else 160.0
-		var max_w = 164.0 if style > 0 else 198.0
+		var max_h = _alt.art_size.y if style > 0 else 160.0
+		var max_w = _alt.art_size.x if style > 0 else 198.0
 		var scale_by = min(max_h/max(1,r.size.y),max_w/max(1,r.size.x))
 		var mid = r.position + r.size/2
 		if banner.flip_h:
@@ -356,14 +486,13 @@ func _side(i):
 	var portrait = data[8]
 	if not _other:
 		var hide_banner = portrait.is_visible_in_tree() and portrait.texture != null and portrait.modulate.a > 0.25
-		# Not self_modulate: a fighter with art of its own (Gyre) hides the game's with that.
 		_save(banner, "modulate")
 		banner.modulate.a = 0.0 if hide_banner else 1.0
 		_save(portrait, "self_modulate")
 		portrait.self_modulate.a = 0.0 if _change.empty(i+1) else _saved_get(portrait, "self_modulate").a
-	_place(portrait,56 if i==0 else 520,148,64,64) if style > 0 else _place(portrait,74 if i==0 else 502,54,64,64)
-	var sx = (14 if i==0 else 542) if style > 0 else (19 if i==0 else (531 if _other else 485))
-	var sy = 314 if style > 0 else 199
+	_place(portrait,_alt.portraits_at[i].x,_alt.portraits_at[i].y,64,64) if style > 0 else _place(portrait,74 if i==0 else 502,54,64,64)
+	var sx = _alt.buttons_at[i].x if style > 0 else (19 if i==0 else (531 if _other else 485))
+	var sy = _alt.buttons_at[i].y if style > 0 else 199
 	var sw = 58 if style > 0 else 66
 	var rx = sx + (62 if style > 0 else 71)
 	_place(d.style_buttons,sx,sy,92,16)
@@ -375,20 +504,15 @@ func _side(i):
 		if menu.visible:
 			_apply_value(menu, "theme", _popup_themes[i])
 			var items = menu.get_child(0).get_child(0) if menu.get_child_count() > 0 and menu.get_child(0).get_child_count() > 0 else null
-			var ms = menu.rect_size
-			if style > 0 and items != null:
-				var want_h = clamp(float(items.get_child_count()) * 19.0 + 12.0, 44.0, 148.0)
-				if ms.y < want_h - 1.0:
-					ms.y = want_h
-					menu.rect_size = ms
-			var mgp = menu.rect_global_position
-			var vw = get_viewport_rect().size.x
-			var max_x = max(4.0, vw - 4.0 - ms.x)
-			var nx = clamp(mgp.x, 4.0, max_x)
-			var ny = min(mgp.y, 310.0 - ms.y) if style > 0 else mgp.y
-			ny = clamp(ny, 24.0, max(24.0, 334.0 - ms.y))
-			if abs(nx - mgp.x) > 0.5 or abs(ny - mgp.y) > 0.5:
-				menu.rect_global_position = Vector2(round(nx), round(ny))
+			if style > 0 and items != null and d.has_method("_menu_width") and d.has_method("_menu_item_height"):
+				_fit_menu(d, menu, items, d.style_menu_button)
+			else:
+				var ms = menu.rect_size
+				var mgp = menu.rect_global_position
+				var nx = clamp(mgp.x, 4.0, max(4.0, get_viewport_rect().size.x - 4.0 - ms.x))
+				var ny = clamp(mgp.y, 24.0, max(24.0, 334.0 - ms.y))
+				if abs(nx - mgp.x) > 0.5 or abs(ny - mgp.y) > 0.5:
+					menu.rect_global_position = Vector2(round(nx), round(ny))
 			if items != null:
 				var accent = side_tint(i)
 				var wing = P1_WING if i == 0 else P2_WING
@@ -396,6 +520,47 @@ func _side(i):
 					if btn is Button and btn.has_color_override("font_color") and not btn.has_stylebox_override("normal"):
 						btn.add_color_override("font_color", Color.white)
 						btn.add_stylebox_override("normal", _box(wing, accent, 1, 3, 1, 1, 6, 1))
+
+func _fit_menu(d, menu, items, button):
+	var h = d._menu_item_height()
+	var count = items.get_child_count()
+	var tall = count * (h + 2.0)
+	var frame = menu.get_stylebox("panel").get_minimum_size().y
+	var top = button.rect_global_position.y - 2.0
+	var foot = button.rect_global_position.y + 18.0
+	var below = 334.0 - foot
+	var above = top - 24.0
+	var down = tall + frame <= below or below >= above
+	var width = d._menu_width(items, get_viewport_rect().size)
+	var shown = min(tall, (below if down else above) - frame)
+	var line = width - (16.0 if tall > shown else 6.0)
+	var scroll = items.get_parent()
+	if scroll.rect_min_size != Vector2(width - 2.0, shown) or items.rect_min_size != Vector2(line, tall):
+		scroll.rect_min_size = Vector2(width - 2.0, shown)
+		items.rect_min_size = Vector2(line, tall)
+	for i in range(count):
+		var item = items.get_child(i)
+		if item.rect_size != Vector2(line, h):
+			item.rect_size = Vector2(line, h)
+		if item.rect_position != Vector2(2.0, i * (h + 2.0)):
+			item.rect_position = Vector2(2.0, i * (h + 2.0))
+	var size = menu.get_combined_minimum_size()
+	if menu.rect_size != size:
+		menu.rect_size = size
+	var at = Vector2(clamp(round(button.rect_global_position.x + 40.0 - size.x * 0.5), 4.0, max(4.0, get_viewport_rect().size.x - 4.0 - size.x)),
+		foot if down else top - size.y)
+	if menu.rect_global_position != at:
+		menu.rect_global_position = at
+
+func _put_back():
+	for spot in _spots:
+		var b = spot[0]
+		if is_instance_valid(b):
+			b.rect_scale = spot[1] / b.rect_size
+			b.rect_global_position = spot[2]
+
+func spot(b, size, at):
+	_spots.append([b, size, at])
 
 func refresh():
 	if not _other:
@@ -415,10 +580,12 @@ func refresh():
 	_place(search.clear_button,526,338,41,16)
 	_place(search.show_all_button,571,338,60,16)
 	if _other:
-		# YourOnlySelect animates children of the wordmark; fading just the
-		# parent leaves those children over the lower rows.
 		for side in [1,2]:
 			css._marks[side].rect_position = Vector2(-1200,-1200)
+		if style > 0:
+			for side in [1,2]:
+				var area = _alt.picks_at[side-1]
+				_place(css._sides[side],area.position.x,area.position.y,area.size.x,area.size.y)
 		_place(css._filter_btn,-300,194,61,16)
 		_place(css._empty_label,215,255,210,26)
 	if css.chat_button.visible:
@@ -444,6 +611,7 @@ func _roster():
 	_arrows[0].disabled = page == 0
 	_arrows[1].disabled = page+1 == pages
 	cards.clear()
+	_spots.clear()
 	if style > 0 and _alt != null:
 		_alt.place_roster(self, entries)
 		return
@@ -453,6 +621,7 @@ func _roster():
 		var j = idx-page*COUNT
 		if j<0 or j>=COUNT:
 			_apply_value(b,"rect_position",Vector2(-2000,-2000))
+			spot(b,b.rect_size,Vector2(-2000,-2000))
 			continue
 		var row = j/8
 		var cols = min(8,total-row*8)
@@ -461,6 +630,7 @@ func _roster():
 		_save(b,"rect_position")
 		_apply_value(b,"rect_scale",Vector2(CARD,34)/b.rect_size)
 		b.rect_global_position = to_global(Vector2(x-HALF,y))
+		spot(b,Vector2(CARD,34),b.rect_global_position)
 		cards.append([b,x,y])
 
 func side_tint(i):
@@ -487,8 +657,21 @@ func _edge_label(t,x,y,rot,color):
 func _bar(x,y,w,h,k,c):
 	draw_colored_polygon(PoolVector2Array([Vector2(x+k,y),Vector2(x+w+k,y),Vector2(x+w,y+h),Vector2(x,y+h)]),c)
 
-func _text_at(t,origin,rot,x,y,limit=0,color=BONE,big=false,flat=false):
-	var font = (_banner_large if big else _banner_small) if flat else (_large if big else _label)
+func _round(x,y,w,h,r) -> PoolVector2Array:
+	var key = hash([w,h,r])
+	if _rounds.has(key):
+		return Transform2D(0.0,Vector2(x,y)).xform(_rounds[key])
+	var out = PoolVector2Array()
+	var mids = [Vector2(w-r,h-r),Vector2(r,h-r),Vector2(r,r),Vector2(w-r,r)]
+	for i in range(4):
+		for n in range(9):
+			out.append(mids[i]+Vector2(r,0).rotated((i+n/8.0)*PI*0.5))
+	_remember(_rounds,key,out)
+	return Transform2D(0.0,Vector2(x,y)).xform(out)
+
+func _text_at(t,origin,rot,x,y,limit=0,color=BONE,big=false,flat=false,font=null):
+	if font == null:
+		font = (_banner_large if big else _banner_small) if flat else (_large if big else _label)
 	var width = font.get_string_size(t).x
 	var factor = min(1.0,limit/max(1.0,width)) if limit>0 else 1.0
 	var local = Vector2(round(x-width*factor/2),round(y+font.get_ascent()-font.get_height()/2))
@@ -497,8 +680,53 @@ func _text_at(t,origin,rot,x,y,limit=0,color=BONE,big=false,flat=false):
 	draw_string(font,Vector2.ZERO,t,color)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
-func _text(t,x,y,limit=0,color=BONE,big=false,flat=false):
-	_text_at(t,Vector2.ZERO,0.0,x,y,limit,color,big,flat)
+func _text(t,x,y,limit=0,color=BONE,big=false,flat=false,font=null):
+	_text_at(t,Vector2.ZERO,0.0,x,y,limit,color,big,flat,font)
+
+func draw_name(text, x, y, room, color, font = null):
+	if font == null:
+		font = _label
+	var key = hash([text,room,font.get_instance_id()])
+	_text(_shorts[key] if _shorts.has(key) else _remember(_shorts,key,_shorten(text,room,font)),x,y,0,color,false,false,font)
+
+func _shorten(text, room, font) -> String:
+	text = text.strip_edges()
+	var short = text.split("(")[0].strip_edges()
+	var word = short.split(" ")[0]
+	for t in [text,short,word]:
+		if t != "" and font.get_string_size(t).x <= room:
+			return t
+	if word == "":
+		word = text
+	while word.length() > 1 and font.get_string_size(word).x > room:
+		word = word.left(word.length()-1)
+	return word
+
+func _card_name(text, x, y, room, color):
+	var key = hash([text,room])
+	var best = _shorts[key] if _shorts.has(key) else _remember(_shorts,key,_two_lines(text,room))
+	if best.empty():
+		draw_name(text,x,y,room,color,_bare)
+		return
+	for k in [0,1]:
+		_text(best[0][k],x,y-6+k*11,0,color,false,false,_bare)
+
+func _two_lines(text, room) -> Array:
+	text = text.strip_edges()
+	var words = Array(text.split(" ",false))
+	var best = null
+	if _bare.get_string_size(text).x > room:
+		for i in range(1,words.size()):
+			var lines = [PoolStringArray(words.slice(0,i-1)).join(" "),PoolStringArray(words.slice(i,words.size()-1)).join(" ")]
+			var wide = max(_bare.get_string_size(lines[0]).x,_bare.get_string_size(lines[1]).x)
+			if wide <= room and (best == null or wide < best[1]):
+				best = [lines,wide]
+	return best if best != null else []
+
+func banner_name(text, x, y, limit, color, big := true, flat := true):
+	if big and _banner_large.get_string_size(text).x*0.8 > limit:
+		big = false
+	_text(text,x,y,limit,color,big,flat)
 
 func _button(b,x,y,w,t):
 	if not b.is_visible_in_tree():
@@ -520,8 +748,12 @@ func _draw_codex_prompt(prompt,x,y):
 	var play_btn = prompt.get_node_or_null("PlayButton")
 	var active_col = side_tint(css.current_player-1)
 	var active_wing = P1_WING if css.current_player == 1 else P2_WING
-	_bar(x-HALF-1,y,CARD,34,3,active_col)
-	_bar(x-HALF,y+1,CARD-2,32,3,INK)
+	if slanted:
+		_bar(x-HALF-1,y,CARD,34,3,active_col)
+		_bar(x-HALF,y+1,CARD-2,32,3,INK)
+	else:
+		draw_colored_polygon(_round(x-HALF,y,CARD,34,11),active_col)
+		draw_colored_polygon(_round(x-HALF+1,y+1,CARD-2,32,10),INK)
 	var opt_dis = opt_btn != null and opt_btn.disabled
 	var opt_hot = opt_btn != null and not opt_dis and (opt_btn.is_hovered() or opt_btn.has_focus())
 	_bar(x-HALF+1,y+2,CARD-4,14,2,active_col if opt_hot else (Color("282b34") if opt_dis else Color("414552")))
@@ -532,8 +764,6 @@ func _draw_codex_prompt(prompt,x,y):
 	_bar(x-HALF+2,y+19,CARD-6,12,2,Color("1c4a2b") if play_hot else Color("102418"))
 	_text("PLAY!",x,y+25,CARD-8,Color.white if play_hot else Color("5eff8f"))
 
-# A modded fighter one of the two players doesn't have, online. The game's own check, which
-# unlike the button's disabled flag stays false for everyone else after a pick.
 func missing(b) -> bool:
 	return css.has_method("_char_is_available_cached") and not css._char_is_available_cached(b.name)
 
@@ -550,21 +780,37 @@ func _card(b,x,y,picks):
 		c = side_tint(0 if tag.begins_with("1") else 1)
 		bg = c.darkened(0.65)
 	var k = 2 if hot or tag!="" else 1
-	_bar(x-HALF-1,y,CARD,34,3,c)
-	_bar(x-HALF-1+k,y+k,CARD-2*k,34-2*k,3,bg)
+	var face
+	if slanted:
+		_bar(x-HALF-1,y,CARD,34,3,c)
+		_bar(x-HALF-1+k,y+k,CARD-2*k,34-2*k,3,bg)
+		var left = x-HALF-1+k
+		var right = left+CARD-2*k
+		var top = 3.0*(1.0-k/34.0)
+		var low = 24 if names else 34-k
+		var foot = 3.0*(1.0-low/34.0)
+		face = PoolVector2Array([Vector2(left+top,y+k),Vector2(right+top,y+k),Vector2(right+foot,y+low),Vector2(left+foot,y+low)])
+	else:
+		draw_colored_polygon(_round(x-HALF,y,CARD,34,11),c)
+		face = _round(x-HALF+k,y+k,CARD-2*k,34-2*k,11-k)
+		draw_colored_polygon(face,bg)
 	var figure = b.get_node_or_null("CCFigureClip/Figure") if _other else null
 	var icon = figure if figure != null else b.get_node_or_null("ClipContents/TextureRect")
 	if icon != null and icon.texture != null:
-		var tex = icon.texture
-		var r = _region(tex)
-		var size = (r.size*(20.0/max(1,max(r.size.x,r.size.y)))).round()
-		var dest = Rect2((Vector2(x,y+12)-size/2).round(),size)
-		var tint = GONE if gone else Color.white
+		var tint = (GONE if gone else Color.white) if slanted else Color(1,1,1,0.04 if gone else 0.5 if hot or tag != "" else 0.24)
 		tint.a *= b.modulate.a * (figure.self_modulate.a if figure != null else 1.0)
-		draw_texture_rect_region(tex,dest,r,tint)
-	_bar(x-HALF,y+24,CARD-2,10,1,INK)
+		if slanted:
+			_draw_fitted(icon.texture,face,tint)
+		else:
+			draw_face(icon.texture,face,Vector2(x-HALF+8,y+25),tint)
 	var dim = b.modulate.a < 0.5 or (b.disabled and css.go_button.disabled and tag=="")
-	_text(b.text,x,y+29,CARD-3,Color("5a5d68") if gone else Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE))
+	if names:
+		var ink = Color("5a5d68") if gone else Color("9797a0") if dim else (side_tint(css.current_player-1) if hot else BONE)
+		if slanted:
+			_bar(x-HALF,y+24,CARD-2,10,1,INK)
+			draw_name(b.text,x,y+29,CARD+1,ink)
+		else:
+			_card_name(b.text,x,y+17,CARD-2,ink)
 	var prompt = b.get_node_or_null("CharSelectOptionsPrompt")
 	if prompt != null and prompt.visible:
 		_draw_codex_prompt(prompt,x,y)
@@ -581,7 +827,7 @@ func _card(b,x,y,picks):
 			var p1_tag = ch == "1"
 			var tc = P1_COLOR if p1_tag else P2_COLOR
 			var bx = x - HALF - 2 if p1_tag else x + HALF - 13
-			var by = y - 3 if p1_tag else y + 14
+			var by = y - 3 if p1_tag else y + (14 if slanted else 26)
 			_bar(bx,by,13,11,2,tc)
 			_text(ch,bx+7,by+5,12,BONE)
 
@@ -598,8 +844,6 @@ func _draw():
 		var pick = css.selected_characters.get(i+1)
 		var wm = null
 		if _other:
-			# Respect the other selector's online concealment, even when a
-			# remote pick is already stored internally.
 			picks[i] = css._visible_pick_name(i+1)
 			var picked = css._pick_button(i+1)
 			if is_instance_valid(picked):
@@ -642,7 +886,6 @@ func _draw():
 				_bar(572,339,58,14,5,P1_WING if all_on else Color("14161e"))
 				_text("ALL",603,346,56,Color.white if all_on else BONE)
 		return
-	# Subtle Strive-style vertical edge text along the outer margins.
 	_edge_label("PLAYER 1  //  VERSUS",8,92,-PI*0.5,Color(1,1,1,0.35))
 	_edge_label("PLAYER 2  //  VERSUS",632,92,PI*0.5,Color(1,1,1,0.35))
 	for i in [0,1]:
@@ -658,7 +901,7 @@ func _draw():
 		if wm != null and wm[0] != null:
 			_banner_wordmark(wm[0],96 if left else 544,184)
 		else:
-			_text(shown.to_upper(),96 if left else 544,184,128,Color.white,true,true)
+			banner_name(shown.to_upper(),96 if left else 544,184,128,Color.white)
 		if hint(i):
 			_hint_tab(left,col)
 		var x = 19 if left else (531 if _other else 485)

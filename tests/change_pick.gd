@@ -1,5 +1,5 @@
 # Without Your Only Select: click a side to change that pick.
-# GEAR_STYLE picks the character select style (0 to 2). Modded fighters are optional.
+# GEAR_STYLE picks the character select style (0 to 4). Modded fighters are optional.
 var css
 var skin
 var good = true
@@ -55,8 +55,8 @@ func run():
 	css = main.get_node("%CharacterSelect")
 	skin = css.get_node("GearSelect")
 	check("no filter or stars of our own", skin._tabs.empty())
-	check("style %d" % style, skin.style == style)
-	var side = {1: Vector2(40, 110), 2: Vector2(600, 110)}
+	check("style %d" % style, skin.style == (0 if style == 3 else style) and skin.slanted == (style == 3))
+	var side = {1: Vector2(40, 110), 2: Vector2(600, 260 if style == 4 else 110)}
 	var custom = 0
 	for b in css.bttContainer.get_children():
 		custom += int(css.isCustomChar(b.name))
