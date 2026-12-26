@@ -7,62 +7,66 @@ const CYAN = Color("00c8f0")
 const LEAN = 0.2
 
 
+class Echo extends Node2D:
+	var _state = []
+
+	func _init() -> void:
+		var shader = Shader.new()
+		shader.code = "shader_type canvas_item; void fragment() { COLOR.a *= step(0.5, texture(TEXTURE, UV).a); }"
+		material = ShaderMaterial.new()
+		material.shader = shader
+
+	func follow(banner: Control, side: int) -> void:
+		var shown = banner.texture != null and banner.is_visible_in_tree() and banner.modulate.a * banner.self_modulate.a > 0.25
+		visible = shown
+		if not shown:
+			return
+		var state = [banner.texture, get_parent().get_global_transform().affine_inverse() * banner.get_global_transform(), banner.rect_size, banner.flip_h, side]
+		if state != _state:
+			_state = state
+			update()
+
+	func _draw() -> void:
+		if _state.empty():
+			return
+		var size = _state[2]
+		var way = -1.0 if _state[4] == 0 else 1.0
+		for layer in [[6.0, Color("1238d6")], [3.0, CYAN]]:
+			draw_set_transform_matrix(Transform2D(0.0, Vector2(way * layer[0], round(layer[0] / 3.0))) * _state[1])
+			draw_texture_rect(_state[0], Rect2(Vector2.ZERO, Vector2(-size.x if _state[3] else size.x, size.y)), false, layer[1])
+
+
 class Backdrop extends Node2D:
+	var _scene = _load()
+	var _echoes = [Echo.new(), Echo.new()]
+
+	func _init() -> void:
+		for echo in _echoes:
+			add_child(echo)
+
+	func _load() -> Texture:
+		var image = Image.new()
+		var file = File.new()
+		if file.open("res://GearHUD/hud/ultimax.png", File.READ) != OK or image.load_png_from_buffer(file.get_buffer(file.get_len())) != OK:
+			return null
+		file.close()
+		var texture = ImageTexture.new()
+		texture.create_from_image(image, 0)
+		return texture
+
+	func follow(side: int, banner: Control) -> void:
+		_echoes[side].follow(banner, side)
+
 	func _shape(points: Array, color: Color) -> void:
 		draw_colored_polygon(PoolVector2Array(points), color)
 
-	func _ink(at: Vector2, size: float, toward: float, seed_: int) -> void:
-		var dice = RandomNumberGenerator.new()
-		dice.seed = seed_
-		var streaks = []
-		for i in range(17):
-			var off = dice.randf_range(-1.0, 1.0)
-			streaks.append([toward + off * 1.9, size * dice.randf_range(0.2, 1.1) * (1.25 - abs(off)), dice.randf_range(0.10, 0.30)])
-		var edge = PoolVector2Array()
-		for i in range(240):
-			var a = TAU * i / 240.0
-			var r = size * (1.0 + 0.10 * sin(a * 3.0 + seed_) + 0.07 * sin(a * 7.0 + seed_ * 2.0))
-			var out = 0.0
-			for streak in streaks:
-				var near = 1.0 - abs(wrapf(a - streak[0], -PI, PI)) / streak[2]
-				if near > 0.0:
-					out = max(out, streak[1] * near * near)
-			edge.append(at + Vector2(r + out, 0).rotated(a))
-		draw_colored_polygon(edge, Color.white)
-		for streak in streaks:
-			if streak[1] > size * 0.45:
-				var tip = Vector2(size + streak[1], 0).rotated(streak[0])
-				_drop(at + tip * 0.97, size * dice.randf_range(0.07, 0.13), streak[0], 1.4)
-				if dice.randf() < 0.7:
-					_drop(at + tip * dice.randf_range(1.12, 1.4), size * dice.randf_range(0.05, 0.12), streak[0], dice.randf_range(1.2, 2.6))
-		for i in range(7):
-			var a = toward + dice.randf_range(-1.4, 1.4)
-			_drop(at + Vector2(size * dice.randf_range(1.4, 2.7), 0).rotated(a), size * dice.randf_range(0.03, 0.08), a, dice.randf_range(1.0, 2.2))
-
-	func _drop(at: Vector2, r: float, turn: float, stretch: float) -> void:
-		r = max(r, 0.8)
-		var points = PoolVector2Array()
-		for i in range(10):
-			points.append(at + Vector2(cos(TAU * i / 10.0) * r * stretch, sin(TAU * i / 10.0) * r).rotated(turn))
-		draw_colored_polygon(points, Color.white)
-
 	func _draw() -> void:
-		_shape([Vector2(-400, 0), Vector2(1040, 0), Vector2(1040, 360), Vector2(-400, 360)], Color("0b0c10"))
-		for step in [[400, "1d0509"], [470, "36080e"], [540, "560a12"], [605, "7c0b15"]]:
-			_shape([Vector2(step[0] + 60, 0), Vector2(1040, 0), Vector2(1040, 360), Vector2(step[0] - 60, 360)], Color(step[1]))
-		_shape([Vector2(262, 34), Vector2(420, 26), Vector2(452, 92), Vector2(300, 170), Vector2(236, 120)], Color("8c0d18"))
-		_shape([Vector2(262, 34), Vector2(330, 30), Vector2(286, 160), Vector2(236, 120)], Color("560a12"))
-		_shape([Vector2(236, 236), Vector2(262, 252), Vector2(280, 214), Vector2(318, 232), Vector2(352, 200), Vector2(396, 226), Vector2(436, 208), Vector2(446, 246), Vector2(470, 262), Vector2(436, 282), Vector2(424, 310), Vector2(380, 296), Vector2(340, 316), Vector2(306, 292), Vector2(268, 300), Vector2(264, 272)], Color("8c0d18"))
-		for line in [[Vector2(355, 0), Vector2(640, 62)], [Vector2(410, 0), Vector2(478, 130)], [Vector2(0, 318), Vector2(150, 360)], [Vector2(110, 250), Vector2(170, 360)],
-				[Vector2(54, 20), Vector2(10, 200)], [Vector2(632, 160), Vector2(586, 348)]]:
-			draw_line(line[0], line[1], Color.white, 1.0)
-		_shape([Vector2(-400, 60), Vector2(-4, 116), Vector2(8, 142), Vector2(28, 158), Vector2(96, 168), Vector2(60, 190), Vector2(-400, 300)], Color.white)
-		_shape([Vector2(508, 100), Vector2(566, 74), Vector2(606, 46), Vector2(622, 20), Vector2(1040, 0), Vector2(1040, 60), Vector2(640, 90)], Color.white)
-		_shape([Vector2(470, 180), Vector2(560, 188), Vector2(600, 200), Vector2(628, 226), Vector2(1040, 260), Vector2(1040, 60), Vector2(560, 160)], Color.white)
-		_ink(Vector2(-10, 150), 34, -0.55, 11)
-		_ink(Vector2(-14, 336), 24, -0.5, 5)
-		_ink(Vector2(640, 30), 22, 2.75, 23)
-		_ink(Vector2(646, 200), 40, 2.5, 8)
+		_shape([Vector2(-400, 0), Vector2(1040, 0), Vector2(1040, 360), Vector2(-400, 360)], Color("08080b"))
+		_shape([Vector2(-400, 60), Vector2(0, 115), Vector2(0, 190), Vector2(-400, 300)], Color.white)
+		_shape([Vector2(640, 20), Vector2(1040, 0), Vector2(1040, 60), Vector2(640, 60)], Color.white)
+		_shape([Vector2(640, 170), Vector2(1040, 60), Vector2(1040, 260), Vector2(640, 237)], Color.white)
+		if _scene != null:
+			draw_texture(_scene, Vector2.ZERO)
 
 
 func backdrop() -> Node2D:
